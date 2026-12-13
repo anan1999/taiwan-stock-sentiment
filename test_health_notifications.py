@@ -1,16 +1,15 @@
 """Synthetic health-monitor behavior tests; no project corpus or OS notifications."""
 import json
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from zoneinfo import ZoneInfo
 
 import health_notifications as health
 
 
-TZ = ZoneInfo("Asia/Taipei")
+TZ = timezone(timedelta(hours=8))
 
 
 def at(day, hour=12, minute=0):
