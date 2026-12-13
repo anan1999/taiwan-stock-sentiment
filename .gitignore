@@ -109,3 +109,9 @@
 !/test_annotation_ui.cjs
 !/ANNOTATION.md
 !/test_backfill_retry.py
+!/pattern_watch.py
+!/PATTERNS.md
+!/patterns.js
+!/test_patterns.cjs
+!/test_pattern_watch.py
+!/test_pattern_pipeline.py

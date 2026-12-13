@@ -9,6 +9,7 @@ from stock_watch import refresh_stock
 import flows
 import futures_watch
 import event_sources
+import pattern_watch
 import derivatives
 import market_lens
 import math
@@ -42,6 +43,34 @@ def run(name,fn,*args):
         atomic_write(CACHE/'last_run.json',json.dumps(STEPS,indent=2,ensure_ascii=False))
 
 
+def validate_patterns(patterns,total):
+    allowed={'exact_duplicate','near_duplicate','rapid_posts','shared_burst'}
+    keys={'schema_version','rows','checked_rows','counts','limits','settings'}
+    if not isinstance(patterns,dict) or set(patterns)!=keys or patterns['schema_version']!=1:
+        raise ValueError('Invalid pattern schema')
+    if patterns['settings']!=pattern_watch.DEFAULTS:
+        raise ValueError('Invalid pattern settings')
+    for fields,names in ((patterns['counts'],pattern_watch.COUNT_NAMES),
+                         (patterns['limits'],(*pattern_watch.LIMIT_NAMES,*pattern_watch.SOURCE_LIMIT_NAMES,
+                                              'unsupported_dashboard_rows','unmatched_dashboard_rows'))):
+        extra={'near_truncated'} if fields is patterns['limits'] else set()
+        if (not isinstance(fields,dict) or set(fields)!=set(names)|extra
+                or any(type(fields[k]) is not int or fields[k]<0 for k in names)):
+            raise ValueError('Invalid pattern counts')
+    if type(patterns['limits']['near_truncated']) is not bool:
+        raise ValueError('Invalid pattern limits')
+    checked=patterns['checked_rows']
+    valid={str(i) for i in range(total)}
+    if (not isinstance(checked,list) or any(not isinstance(i,str) for i in checked)
+            or len(set(checked))!=len(checked) or set(checked)-valid or not isinstance(patterns['rows'],dict)):
+        raise ValueError('Invalid pattern coverage')
+    for index,flags in patterns['rows'].items():
+        if (index not in set(checked) or not isinstance(flags,list) or not flags
+                or any(not isinstance(flag,str) or flag not in allowed for flag in flags)
+                or len(set(flags))!=len(flags)):
+            raise ValueError('Invalid content pattern flags')
+
+
 def validate(data):
     if not data['rows'] or not data['market'] or 'ids' in data:
         raise ValueError('Missing series or internal ids exposed')
@@ -55,6 +84,8 @@ def validate(data):
             raise ValueError('Stock attribution mismatch')
         if not isinstance(r[12],dict) or (r[12] and not all(isinstance(r[12].get(k),str) for k in ['kind','horizon','confidence','evidence'])):
             raise ValueError('Invalid argument schema')
+    if 'patterns' in data:
+        validate_patterns(data['patterns'],len(data['rows']))
     for date,values in data['options'].items():
         if date not in data['market'] or any(not math.isfinite(x) or x<0 for x in values.values() if x is not None):
             raise ValueError('Invalid options row')
@@ -73,7 +104,7 @@ def validate(data):
 def render_html(data):
     payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
     template=(ROOT/'watch.html').read_text(encoding='utf8')
-    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js'))
+    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js'))
     html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
     return html
 
@@ -81,6 +112,7 @@ def render_html(data):
 def publish(review=False):
     import stance,tone,aspects,arguments_local
     data=json.loads((CACHE/'summary.json').read_bytes())
+    run('content_patterns',pattern_watch.enrich,data)
     data['events']=event_sources.load_events()
     data['stocks']={p.stem:json.loads(p.read_bytes()) for p in (CACHE/'prices').glob('*.json') if p.stem.isdigit()}
     data['flows']=json.loads(flows.PATH.read_bytes()) if flows.PATH.exists() else {}

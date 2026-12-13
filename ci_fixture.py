@@ -50,6 +50,13 @@ def synthetic_data():
          "published_at":last+"T10:00:00+08:00","fetched_at":last+"T10:30:00+08:00","url":"https://www.cna.com.tw/news/afe/000000000000.aspx"}],
         "sources":{"TWSE":{"status":"ok","updated_at":last+"T08:30:00+08:00","count":1,"error":None},
                    "NEWS":{"status":"ok","updated_at":last+"T10:30:00+08:00","count":1,"error":None}}}
+    import pattern_watch
+    counts=dict.fromkeys(pattern_watch.COUNT_NAMES,0)
+    limits=dict.fromkeys((*pattern_watch.LIMIT_NAMES,*pattern_watch.SOURCE_LIMIT_NAMES,'unsupported_dashboard_rows','unmatched_dashboard_rows'),0)
+    data['patterns']={'schema_version':1,'counts':counts,'settings':dict(pattern_watch.DEFAULTS),
+                      'limits':dict(limits,near_truncated=False),
+                      'checked_rows':[str(i) for i in range(len(data['rows']))],
+                      'rows':{str(len(data['rows'])-1):['near_duplicate'],str(len(data['rows'])-2):['exact_duplicate','rapid_posts']}}
     return data
 
 
