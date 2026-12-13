@@ -3,6 +3,7 @@ import argparse
 import json
 from datetime import datetime
 from time import perf_counter
+from pathlib import Path
 from daily_common import ROOT, atomic_write, TAIPEI
 from market_watch import CACHE, refresh
 from stock_watch import refresh_stock
@@ -10,6 +11,7 @@ import flows
 import futures_watch
 import event_sources
 import pattern_watch
+import sector_watch
 import derivatives
 import market_lens
 import math
@@ -22,6 +24,12 @@ def event_source_failures(data):
     return [name for name in event_sources.URLS if sources.get(name,{}).get("status")!="ok"]
 
 
+def sector_source_failures(data):
+    sources=data.get('sources',{}) if isinstance(data,dict) else {}
+    return [board for board in ('twse','tpex') if not isinstance(sources.get(board),dict)
+            or sources[board].get('status')=='unavailable' or sources[board].get('error')]
+
+
 def run(name,fn,*args):
     started=perf_counter()
     record={'stage':name,'time':datetime.now(TAIPEI).isoformat(timespec='seconds')}
@@ -29,8 +37,8 @@ def run(name,fn,*args):
     try:
         value=fn(*args)
         record['result']='ok'
-        if name=='event_sources':
-            failures=event_source_failures(value)
+        if name in ('event_sources','sector_trading'):
+            failures=(event_source_failures if name=='event_sources' else sector_source_failures)(value)
             if failures:
                 record['result']='SourceUnavailable'
                 record['sources_failed']=failures
@@ -41,6 +49,25 @@ def run(name,fn,*args):
     finally:
         record['seconds']=round(perf_counter()-started,2)
         atomic_write(CACHE/'last_run.json',json.dumps(STEPS,indent=2,ensure_ascii=False))
+
+
+def load_issuer_markets(root=ROOT):
+    root=Path(root)
+    markets={}
+    supported=set(market_lens.INDUSTRIES)|set(market_lens.INDUSTRIES.values())
+    for board in ('tpex','twse'):
+        try:
+            meta=json.loads((root/'watch_cache'/'lens'/f'{board}.json').read_bytes())
+            codes=meta.get('codes') if isinstance(meta,dict) else None
+            if not isinstance(codes,dict):
+                continue
+            for code,industry in codes.items():
+                if (isinstance(code,str) and len(code)==4 and code.isascii() and code.isdigit()
+                        and isinstance(industry,str) and industry in supported):
+                    markets[code]=board
+        except (OSError,ValueError,RecursionError):
+            continue
+    return markets
 
 
 def validate_patterns(patterns,total):
@@ -104,7 +131,7 @@ def validate(data):
 def render_html(data):
     payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
     template=(ROOT/'watch.html').read_text(encoding='utf8')
-    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js'))
+    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js','sector_rotation.js'))
     html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
     return html
 
@@ -113,6 +140,8 @@ def publish(review=False):
     import stance,tone,aspects,arguments_local
     data=json.loads((CACHE/'summary.json').read_bytes())
     run('content_patterns',pattern_watch.enrich,data)
+    data['sectorTrading']=sector_watch.load()
+    data['issuerMarkets']=load_issuer_markets()
     data['events']=event_sources.load_events()
     data['stocks']={p.stem:json.loads(p.read_bytes()) for p in (CACHE/'prices').glob('*.json') if p.stem.isdigit()}
     data['flows']=json.loads(flows.PATH.read_bytes()) if flows.PATH.exists() else {}
@@ -156,6 +185,7 @@ if __name__=='__main__':
         run('options',derivatives.update)
         run('futures',futures_watch.update)
         run('sector_mapping',market_lens.refresh)
+        sector_result=run('sector_trading',sector_watch.update)
         for code in {'2330',*(p.stem for p in (CACHE/'prices').glob('*.json'))}:
             run('stock_'+code,refresh_stock,code)
     if not args.publish_only:
@@ -164,6 +194,6 @@ if __name__=='__main__':
     if args.refresh:
         run('flow_data',flows.update,True)
     publish(review=args.refresh and not args.no_local_review)
-    if args.refresh and event_source_failures(event_result):
+    if args.refresh and (event_source_failures(event_result) or sector_source_failures(sector_result)):
         raise SystemExit(1)
 

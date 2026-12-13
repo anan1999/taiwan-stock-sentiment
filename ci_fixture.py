@@ -57,6 +57,18 @@ def synthetic_data():
                       'limits':dict(limits,near_truncated=False),
                       'checked_rows':[str(i) for i in range(len(data['rows']))],
                       'rows':{str(len(data['rows'])-1):['near_duplicate'],str(len(data['rows'])-2):['exact_duplicate','rapid_posts']}}
+    data['issuerMarkets']={'T001':'twse','T002':'tpex'}
+    data['sectorTrading']={'schema_version':1,'days':{},'sources':{
+        'twse':{'status':'ok','updated_at':last+'T15:00:00+08:00','error':None},
+        'tpex':{'status':'ok','updated_at':last+'T15:00:00+08:00','error':None}}}
+    for i,day in enumerate(sorted(data['market'])):
+        pair={}
+        for board,name in [('twse','模擬甲業'),('tpex','模擬乙業')]:
+            pair[board]={'day':day,'classification_id':'synthetic-'+board,'total_amount':10000000000,
+                         'total_shares':1000000,'coverage':({'matched_codes':1,'issuer_codes':1,'unmatched_securities':0,'unmatched_amount':0,'unmatched_shares':0,'raw_amount':10000000000,'raw_shares':1000000} if board=='twse' else {'reported_sectors':2}),'classification_as_of':day,
+                         'sectors':{name:{'amount':(40+i%20)*100000000,'shares':500000,'stocks':1},
+                                    '模擬共用業':{'amount':(60-i%20)*100000000,'shares':500000,'stocks':1}}}
+        data['sectorTrading']['days'][day]=pair
     return data
 
 

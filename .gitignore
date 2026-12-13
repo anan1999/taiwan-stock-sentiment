@@ -115,3 +115,9 @@
 !/test_patterns.cjs
 !/test_pattern_watch.py
 !/test_pattern_pipeline.py
+!/sector_watch.py
+!/SECTORS.md
+!/sector_rotation.js
+!/test_sector_rotation.cjs
+!/test_sector_watch.py
+!/test_sector_pipeline.py

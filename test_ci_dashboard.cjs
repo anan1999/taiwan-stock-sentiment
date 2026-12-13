@@ -22,6 +22,7 @@ function checkDom() {
       firstChild: {}, selectedOptions: [{text: '加權指數'}]}
   }
   controls.data.textContent = payload
+  controls['sector-market'].value='twse'
   for (const [id, value] of Object.entries({asset: 'TAIEX', signal: 'a', period: '0', scope: 'day'})) {
     controls[id].value = value
   }
@@ -34,6 +35,11 @@ function checkDom() {
   assert.match(controls.reasonList.innerHTML, /&lt;範例&gt;/)
   assert.match(controls.lens.innerHTML, /模擬甲業/)
   assert.match(controls.patterns.innerHTML, /已映射 12 \/ 12 篇/)
+  assert.match(controls['sector-rotation-list'].innerHTML, /成交資料/)
+  assert.match(controls['sector-rotation-list'].innerHTML, /<svg/)
+  controls['sector-market'].value='tpex';controls['sector-market'].onchange()
+  assert.match(controls['sector-rotation-list'].innerHTML, /上櫃成交資料/)
+  controls['sector-market'].value='twse';controls['sector-market'].onchange()
   assert.match(controls.patterns.innerHTML, /排除相同／近似候選後/)
   assert.match(controls.posts.innerHTML, /品質候選/)
   assert.match(controls.insights.innerHTML, /<polyline/)
@@ -80,6 +86,11 @@ async function checkBrowser() {
       await page.press('#keyword','Enter')
       await page.selectOption('#event-mode','latest')
       assert.ok(await page.isVisible('#plot svg.chart'))
+      assert.match(await page.innerText('#sector-rotation-list'), /上市成交資料/)
+      await page.selectOption('#sector-market','tpex')
+      assert.match(await page.innerText('#sector-rotation-list'), /上櫃成交資料/)
+      assert.ok(await page.locator('#sector-rotation-list svg').count())
+      await page.selectOption('#sector-market','twse')
       assert.match(await page.innerText('#patterns'), /已映射/)
       assert.match(await page.innerText('#patterns'), /不是機器人|不代表機器人/)
       await page.fill('#watchlist-code', 'T001')
