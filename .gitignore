@@ -178,3 +178,12 @@
 !/COLLECTION.md
 !/test_collect_data.py
 !/test_collect_worker.py
+
+!/bluesky_collect.py
+!/test_bluesky_collect.py
+!/youtube_collect.py
+!/test_youtube_collect.py
+!/social_store.py
+!/test_social_store.py
+!/SOCIAL_COLLECTION.md
+!/YOUTUBE_COLLECTION.md

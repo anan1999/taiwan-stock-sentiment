@@ -195,5 +195,26 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(_worker_result(p, 0, 'ptt_backfill')['status'], 'ok')
 
 
+    def test_optional_youtube_requires_explicit_selection(self):
+        from collect_data import _selected
+        self.assertNotIn('youtube', _selected(None))
+        self.assertEqual(_selected(['youtube']), ('youtube',))
+        self.assertIn('bluesky', _selected(None))
+
+    def test_social_adapters_are_dispatched_without_scoring(self):
+        for source in ('bluesky', 'youtube'):
+            mock = Mock(return_value={'status': 'partial', 'error': 'IncompleteCoverage', 'counts': {'missing': 1}})
+            self.module(source + '_collect', update=mock)
+            self.assertEqual(worker.collect(source, self.root)['status'], 'partial')
+            mock.assert_called_once_with(root=self.root)
+
+    def test_social_success_requires_observed_records_and_requests(self):
+        from collect_data import _worker_result
+        for source in ('bluesky', 'youtube'):
+            for counts in [{'requests': 1}, {'days': 1}, {'records': 1, 'requested': 1}, {'records': 0, 'requested': 1, 'requests': 1}]:
+                p = self.write('receipt.json', {'status': 'ok', 'error': None, 'counts': counts})
+                self.assertEqual(_worker_result(p, 0, source)['status'], 'error')
+
+
 if __name__ == '__main__':
     unittest.main()

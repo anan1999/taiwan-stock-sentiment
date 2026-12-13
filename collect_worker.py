@@ -30,10 +30,13 @@ SOURCES = {
     'option_skew': _meta('TAIFEX TX/TXO inputs, at most 2 new dates'),
     'corporate_actions': _meta('TWSE/TPEx corporate actions, at most 12 requests'),
     'ptt_backfill': _meta('PTT Stock missing history, at most 2 dates with retry ledger', 3600),
+    'bluesky': _meta('Selected public-author keyword sample and depth-one replies', 21600, 300),
+    'youtube': {**_meta('Recent Taiwan finance video discovery by views and public comments', 21600, 300),
+                'default_enabled': False, 'configuration': 'Requires YOUTUBE_API_KEY; select --sources youtube explicitly.'},
 }
 BLOCKED = {
     'threads': 'API access and credentials have not been configured.',
-    'youtube': 'API credentials and target channels have not been configured.',
+    'mobile01': 'Direct public-list request returned HTTP 403; source is not enabled.',
     'dcard': 'A permitted source has not been configured.',
     'cmoney': 'A permitted source has not been configured.',
     'google_trends': 'A verified access method has not been configured.',
@@ -117,6 +120,9 @@ def collect(source, root=ROOT):
     # Legacy adapters use module-level ROOT/CACHE. Never silently write elsewhere.
     if root != Path(ROOT).resolve():
         raise ValueError('Worker root must equal script root')
+    if source in ('bluesky', 'youtube'):
+        module = __import__(source + '_collect')
+        return module.update(root=root)
     if source == 'ptt_snapshot':
         import snapshot_capture
         result = snapshot_capture.capture(root=root, pages=2, execute=True)

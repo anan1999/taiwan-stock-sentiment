@@ -9,7 +9,7 @@ python -B -X utf8 collect_data.py --run --sources ptt_snapshot market futures --
 python -B -X utf8 collect_data.py --run --sources events --force
 ```
 
-省略 `--sources` 時會選取下表所有可用來源，包括可能需要較長時間的個股價格。來源依表內順序個別執行，`--max-jobs` 限制本次啟動的工作數。`--force` 略過來源間隔與重試等待時間，仍須取得執行鎖。查詢結果的 `interval_seconds` 和 `timeout_seconds` 會列出各來源的設定。
+省略 `--sources` 時會選取下表預設啟用來源（YouTube需明確選取），包括可能需要較長時間的個股價格。來源依表內順序個別執行，`--max-jobs` 限制本次啟動的工作數。`--force` 略過來源間隔與重試等待時間，仍須取得執行鎖。查詢結果的 `interval_seconds` 和 `timeout_seconds` 會列出各來源的設定。
 
 採集使用現有資料介面與快取，省略模型呼叫、情緒計算、儀表板更新和通知。即時快照每次建立新批次，歷史補抓只處理缺檔。工具與現有 Windows 爬蟲定時工作共用執行鎖。鎖已被取用時，`--run` 回傳 `busy: true`。
 
@@ -33,8 +33,10 @@ python -B -X utf8 collect_data.py --run --sources events --force
 | `option_skew` | TAIFEX 臺指期與選擇權結算資料 | 單次至多補兩個本機交易日的期貨與選擇權資料。 |
 | `corporate_actions` | TWSE／TPEx 公司行動 | 依本機研究代碼更新，單次至多十二個請求。 |
 | `ptt_backfill` | PTT Stock 歷史缺日 | 從現有日檔或資料品質報告辨識起點，補至台北時間前一日，單次至多兩天。依各日期的重試紀錄安排，見 [HISTORY.md](HISTORY.md)。 |
+| `bluesky` | 公開帳號關鍵字樣本 | 預設兩個帳號、近7日、第一層回覆；不使用被拒絕的全站搜尋，覆蓋不全回 partial。 |
+| `youtube` | 高觀看數影片與公開留言（選配） | 預設不啟動；需本機金鑰並明確指定來源。近7日搜尋樣本、最多5片。 |
 
-Threads、YouTube、Dcard、CMoney 和 Google Trends 會列在 `blocked`。須有對應的許可來源、驗證過的存取方式與必要設定才可納入採集。
+Threads、Mobile01、Dcard、CMoney 和 Google Trends 會列在 `blocked`。YouTube是需設定金鑰並明確選取的選配來源。須有對應的許可來源、驗證過的存取方式與必要設定才可納入採集。
 
 ## 判讀採集狀態
 
@@ -54,3 +56,6 @@ Threads、YouTube、Dcard、CMoney 和 Google Trends 會列在 `blocked`。須�
 這是可重複呼叫的一次性命令，不會自行安裝新排程。若安排定時工作，工作目錄設為專案目錄，程式設為 Python，參數為 `-B -X utf8 collect_data.py --run`；每次只執行到期來源。既有 Windows 爬蟲工作仍使用原流程，沒有自動改成這個純收集入口。
 
 空快照、來源回應筆數為零及日期不符的日檔不視為已驗證成功；空回應可能有合理原因，但此工具保留為待核對。大盤核對所有要求月份是否存在，公司產業及出表日期不合法時保留舊快取。來源成功時間代表本次檢查通過，不代表每筆資料都重新下載。
+
+
+新增 Bluesky 指定公開帳號樣本與 YouTube 高觀看數影片／留言收集，兩者均保持來源隔離；來源範圍與未接通項目詳見 [SOCIAL_COLLECTION.md](SOCIAL_COLLECTION.md)。

@@ -108,6 +108,8 @@ def _valid_result(payload, error_codes, source=None):
     status, error = payload["status"], payload["error"]
     if status == "ok":
         counts = payload["counts"]
+        if source in ("bluesky", "youtube") and any(counts.get(key, 0) <= 0 for key in ("records", "requested", "requests")):
+            return False
         nonempty = any(counts.values()) or (counts == {"days": 0} and source in (None, "ptt_backfill"))
         enough = (all(counts[key] > 0 for key in ("requested", "records") if key in counts)
                   and ("requested" not in counts or "records" not in counts or counts["records"] >= counts["requested"]))
@@ -171,7 +173,7 @@ def _persist(cache, entries, updates):
 
 def _selected(sources):
     if sources is None:
-        return tuple(SOURCES)
+        return tuple(source for source in SOURCES if SOURCES[source].get("default_enabled", True))
     requested = (sources,) if isinstance(sources, str) else tuple(sources)
     if not requested or any(not isinstance(source, str) or source not in SOURCES for source in requested):
         raise ValueError("Select one or more enabled source IDs from --help.")
@@ -187,6 +189,7 @@ def _projection(entries, selected, *, busy=False, failures=(), state_error=None)
         "schema_version": SCHEMA_VERSION,
         "sources": receipts,
         "blocked": dict(BLOCKED),
+        "optional_sources": [source for source in SOURCES if not SOURCES[source].get("default_enabled", True)],
         "busy": busy,
         "failed_sources": [source for source in selected if source in failures],
     }
@@ -408,8 +411,9 @@ def main(argv=None):
             result = plan(sources=selected)
         else:
             result = status()
-            result["sources"] = {source: result["sources"][source] for source in selected}
-            result["failed_sources"] = [source for source in result["failed_sources"] if source in selected]
+            if args.sources is not None:
+                result["sources"] = {source: result["sources"][source] for source in selected}
+                result["failed_sources"] = [source for source in result["failed_sources"] if source in selected]
     except ValueError as exc:
         parser.error(str(exc))
     except KeyboardInterrupt:

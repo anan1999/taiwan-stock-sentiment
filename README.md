@@ -98,3 +98,8 @@ python -m venv .venv
 ## 獨立資料收集
 
 `python -B -X utf8 collect_data.py --plan` 離線查看來源與到期狀態；`python -B -X utf8 collect_data.py --run --sources events futures` 執行選定來源。收集入口不呼叫模型、不計算情緒、不更新看板。來源、重試及限制見 [COLLECTION.md](COLLECTION.md)。
+
+
+## 社群來源擴充
+
+新增Bluesky指定公開帳號的關鍵字樣本及第一層回覆收集；YouTube以近期台股關鍵字探索高觀看數影片及公開留言，需本機API金鑰並明確選取。兩者資料分開保存、保留首次觀察時間，不併入情緒指數；覆蓋缺漏不報成功。Mobile01本機HTTP403，仍未接通。做法參考4CAT等研究工具，詳見 [SOCIAL_COLLECTION.md](SOCIAL_COLLECTION.md)。
