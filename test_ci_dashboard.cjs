@@ -22,6 +22,8 @@ function checkDom() {
     controls[id] = {value: '', innerHTML: '', textContent: '', add() {}, append() {},
       firstChild: {}, selectedOptions: [{text: '加權指數'}]}
   }
+  for(const key of ['signal','mode','basis','horizon','rule'])controls['family-'+key]={value:''}
+  controls['family-count']={textContent:''};controls['family-results']={innerHTML:''}
   controls.data.textContent = payload
   controls['sector-market'].value='twse'
   controls['total-return-period'].value='90'
@@ -31,6 +33,12 @@ function checkDom() {
   const script = html.split('<script>')[1].split('</script>')[0]
   vm.runInNewContext(script, {URL,document: {getElementById: id => controls[id]}, Option: function() {}},
     {filename: 'synthetic-dashboard.js', timeout: 10000})
+  assert.match(controls['family-panel'].innerHTML,/固定清單 432 項/)
+  assert.match(controls['family-results'].innerHTML,/1.53e-5/)
+  assert.match(controls['family-count'].textContent,/432 \/ 432/)
+  controls['family-mode'].value='point_in_time';controls['family-mode'].onchange()
+  assert.match(controls['family-count'].textContent,/216 \/ 432/)
+  controls['family-mode'].value='';controls['family-mode'].onchange()
   assert.match(controls['health-panel'].innerHTML,/Windows已接受通知要求/)
   assert.match(controls['health-panel'].innerHTML,/歷史回補 · 最近一輪失敗/)
   assert.ok(controls.headline.textContent.includes(days.at(-1)))
@@ -85,6 +93,13 @@ async function checkBrowser() {
       await page.goto(pathToFileURL(file).href)
       assert.deepEqual(errors, [])
       assert.match(await page.innerText('#stamp'), /synthetic/)
+      assert.match(await page.innerText('#family-panel'),/固定清單 432 項/)
+      await page.selectOption('#family-mode','point_in_time')
+      assert.match(await page.innerText('#family-count'),/216 \/ 432/)
+      await page.selectOption('#family-signal','c')
+      assert.match(await page.innerText('#family-count'),/24 \/ 432/)
+      await page.selectOption('#family-signal','')
+      await page.selectOption('#family-mode','')
       assert.match(await page.innerText('#health-panel'),/Windows已接受通知要求/)
       assert.match(await page.innerText('#health-panel'),/不代表你已在螢幕看到/)
       assert.match(await page.innerText('#observation'), /符合 3 項門檻/)

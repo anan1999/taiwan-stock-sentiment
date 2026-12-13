@@ -146,3 +146,13 @@
 !/test_health_view.cjs
 !/test_health_notifications.py
 !/test_health_transport.py
+!/research_family.py
+!/research_family_data.py
+!/research_family_runner.py
+!/test_research_family.py
+!/test_research_family_data.py
+!/test_research_family_runner.py
+!/verify_research_family.py
+!/RESEARCH_FAMILY.md
+!/family_view.js
+!/test_family_view.cjs

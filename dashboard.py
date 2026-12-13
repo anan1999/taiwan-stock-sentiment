@@ -15,6 +15,7 @@ import sector_watch
 import total_return
 import option_skew
 import health_notifications
+import research_family_runner
 import derivatives
 import market_lens
 import math
@@ -139,7 +140,7 @@ def validate(data):
 def render_html(data):
     payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
     template=(ROOT/'watch.html').read_text(encoding='utf8')
-    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js','sector_rotation.js','total_return_view.js','skew_view.js','health_view.js'))
+    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js','sector_rotation.js','total_return_view.js','skew_view.js','health_view.js','family_view.js'))
     html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
     return html
 
@@ -177,6 +178,7 @@ def publish(review=False):
         if len(source)!=10 or row[:9]!=source[:9]:
             raise ValueError('Argument alignment mismatch')
         row.extend([source[9],cues])
+    data['researchFamily']=research_family_runner.load_summary(dashboard=data)
     run('quality_checks',validate,data)
     html=render_html(data)
     run('publish',atomic_write,ROOT/'dashboard.html',html)

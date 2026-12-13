@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs')
+const controls={},D={},esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const $=id=>controls[id]||=( {innerHTML:'',textContent:'',value:''} )
+const ctx={D,$,esc,fmt:n=>n??'—',signed:(n,u)=>String(n)+u,table:(head,rows)=>JSON.stringify([head,rows])}
+vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/family_view.js','utf8'),ctx)
+ctx.familyPanel();assert.match($('family-panel').innerHTML,/尚未執行/)
+D.researchFamily={status:'available',as_of:'<bad>',summary:{planned:432,tested:1,untestable:431,holm_rejections:0,by_rejections:0},members:[{signal:'a',mode:'exploratory',basis:'price',horizon:1,rule:'walkforward',status:'tested',trades:2,raw_p:1/65536,holm_p:.5,by_q:1,net:.1,benchmark:.2,mean_excess:-.0001},{signal:'c',mode:'point_in_time',basis:'total_return',horizon:20,rule:'fixed_0',status:'untestable',reason:'unavailable_signal',trades:0,raw_p:null,holm_p:null,by_q:null,net:null,benchmark:null,mean_excess:null}]}
+ctx.familyPanel();assert.match($('family-panel').innerHTML,/&lt;bad&gt;/);assert.doesNotMatch($('family-panel').innerHTML,/<bad>/)
+assert.match($('family-results').innerHTML,/1.53e-5/);assert.match($('family-results').innerHTML,/缺可驗證訊號/)
+$('family-mode').value='point_in_time';$('family-mode').onchange()
+assert.match($('family-count').textContent,/1 \/ 432/);assert.doesNotMatch($('family-results').innerHTML,/1.53e-5/)
+ctx.familyPanel();assert.equal($('family-mode').value,'point_in_time')
+D.researchFamily={...D.researchFamily,status:'stale'};ctx.familyPanel();assert.match($('family-panel').innerHTML,/前次研究快照/)
+D.researchFamily={status:'invalid'};ctx.familyPanel();assert.match($('family-panel').innerHTML,/驗證失敗/)
+assert.equal(ctx.familyP(null),'—');assert.equal(ctx.familyP(0),'0.00e+0')
+console.log('Passed fixed family filtering, p-value precision, escaping and invalid/stale states')

@@ -82,6 +82,10 @@ def synthetic_data():
             'call_iv25':.2,'put_iv25':.3+(i%5)/100,'skew_pp':100*((.3+(i%5)/100)-.2),'call_nodes':[dict(node,kind='C',strike=110,iv=.2,delta=.25)],
             'put_nodes':[dict(node,iv=.3+(i%5)/100)],'smile':[],'counts':{'valid_quotes':30,'selected_quotes':40},'settings':dict(DEFAULTS),'reason':None}
     data['health']={'schema_version':1,'status':'attention','last_check':last+'T16:00:00+08:00','issues':[{'job':'backfill','kind':'job_failure'}],'events':[{'at':last+'T16:00:00+08:00','job':'daily','kind':'job_recovered','delivery':'accepted'}],'native_enabled':True,'native':{'status':'accepted','history_match':True,'display':'unverified'}}
+    from research_family import default_plan
+    members=[dict(spec,status='untestable',reason='no_eligible_data',trades=0,net=None,benchmark=None,mean_excess=None,raw_p=None,holm_p=None,by_q=None) for spec in default_plan()['members']]
+    members[0].update(status='tested',reason=None,trades=12,net=.2,benchmark=.1,mean_excess=.001,raw_p=1/65536,holm_p=432/65536,by_q=.043814343695950116)
+    data['researchFamily']={'schema_version':1,'status':'available','as_of':last+'T16:00:00+08:00','risk_window_start':min(data['market']),'risk_window_end':last,'summary':{'planned':432,'tested':1,'untestable':431,'holm_rejections':1,'by_rejections':1},'members':members}
     return data
 
 
