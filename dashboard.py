@@ -12,6 +12,7 @@ import futures_watch
 import event_sources
 import pattern_watch
 import sector_watch
+import total_return
 import derivatives
 import market_lens
 import math
@@ -30,6 +31,11 @@ def sector_source_failures(data):
             or sources[board].get('status')=='unavailable' or sources[board].get('error')]
 
 
+def total_return_source_failure(data):
+    source=data.get('source',{}) if isinstance(data,dict) else {}
+    return not isinstance(source,dict) or source.get('status') not in ('ok','partial') or bool(source.get('error'))
+
+
 def run(name,fn,*args):
     started=perf_counter()
     record={'stage':name,'time':datetime.now(TAIPEI).isoformat(timespec='seconds')}
@@ -37,8 +43,8 @@ def run(name,fn,*args):
     try:
         value=fn(*args)
         record['result']='ok'
-        if name in ('event_sources','sector_trading'):
-            failures=(event_source_failures if name=='event_sources' else sector_source_failures)(value)
+        if name in ('event_sources','sector_trading','total_return'):
+            failures=(event_source_failures(value) if name=='event_sources' else sector_source_failures(value) if name=='sector_trading' else (['twse'] if total_return_source_failure(value) else []))
             if failures:
                 record['result']='SourceUnavailable'
                 record['sources_failed']=failures
@@ -131,7 +137,7 @@ def validate(data):
 def render_html(data):
     payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
     template=(ROOT/'watch.html').read_text(encoding='utf8')
-    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js','sector_rotation.js'))
+    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js','sector_rotation.js','total_return_view.js'))
     html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
     return html
 
@@ -140,6 +146,7 @@ def publish(review=False):
     import stance,tone,aspects,arguments_local
     data=json.loads((CACHE/'summary.json').read_bytes())
     run('content_patterns',pattern_watch.enrich,data)
+    data['totalReturn']=total_return.load()
     data['sectorTrading']=sector_watch.load()
     data['issuerMarkets']=load_issuer_markets()
     data['events']=event_sources.load_events()
@@ -186,6 +193,7 @@ if __name__=='__main__':
         run('futures',futures_watch.update)
         run('sector_mapping',market_lens.refresh)
         sector_result=run('sector_trading',sector_watch.update)
+        total_return_result=run('total_return',total_return.update)
         for code in {'2330',*(p.stem for p in (CACHE/'prices').glob('*.json'))}:
             run('stock_'+code,refresh_stock,code)
     if not args.publish_only:
@@ -194,6 +202,6 @@ if __name__=='__main__':
     if args.refresh:
         run('flow_data',flows.update,True)
     publish(review=args.refresh and not args.no_local_review)
-    if args.refresh and (event_source_failures(event_result) or sector_source_failures(sector_result)):
+    if args.refresh and (event_source_failures(event_result) or sector_source_failures(sector_result) or total_return_source_failure(total_return_result)):
         raise SystemExit(1)
 

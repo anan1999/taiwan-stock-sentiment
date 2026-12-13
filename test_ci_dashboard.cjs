@@ -23,6 +23,7 @@ function checkDom() {
   }
   controls.data.textContent = payload
   controls['sector-market'].value='twse'
+  controls['total-return-period'].value='90'
   for (const [id, value] of Object.entries({asset: 'TAIEX', signal: 'a', period: '0', scope: 'day'})) {
     controls[id].value = value
   }
@@ -36,6 +37,10 @@ function checkDom() {
   assert.match(controls.lens.innerHTML, /模擬甲業/)
   assert.match(controls.patterns.innerHTML, /已映射 12 \/ 12 篇/)
   assert.match(controls['sector-rotation-list'].innerHTML, /成交資料/)
+  assert.match(controls['total-return-panel'].innerHTML, /共同資料 90 \/ 90/)
+  controls['total-return-period'].value='20';controls['total-return-period'].onchange()
+  assert.match(controls['total-return-panel'].innerHTML, /共同資料 20 \/ 20/)
+  controls['total-return-period'].value='90';controls['total-return-period'].onchange()
   assert.match(controls['sector-rotation-list'].innerHTML, /<svg/)
   controls['sector-market'].value='tpex';controls['sector-market'].onchange()
   assert.match(controls['sector-rotation-list'].innerHTML, /上櫃成交資料/)
@@ -86,6 +91,11 @@ async function checkBrowser() {
       await page.press('#keyword','Enter')
       await page.selectOption('#event-mode','latest')
       assert.ok(await page.isVisible('#plot svg.chart'))
+      assert.match(await page.innerText('#total-return-panel'), /共同資料 90 \/ 90/)
+      await page.selectOption('#total-return-period','20')
+      assert.match(await page.innerText('#total-return-panel'), /共同資料 20 \/ 20/)
+      assert.equal(await page.locator('#total-return-panel svg').count(),1)
+      await page.selectOption('#total-return-period','90')
       assert.match(await page.innerText('#sector-rotation-list'), /上市成交資料/)
       await page.selectOption('#sector-market','tpex')
       assert.match(await page.innerText('#sector-rotation-list'), /上櫃成交資料/)

@@ -69,6 +69,10 @@ def synthetic_data():
                          'sectors':{name:{'amount':(40+i%20)*100000000,'shares':500000,'stocks':1},
                                     '模擬共用業':{'amount':(60-i%20)*100000000,'shares':500000,'stocks':1}}}
         data['sectorTrading']['days'][day]=pair
+    data['totalReturn']={'schema_version':1,'series':{day:values[0]*(2+i/10000)
+        for i,(day,values) in enumerate(sorted(data['market'].items()))},
+        'source':{'status':'ok','updated_at':last+'T16:00:00+08:00','error':None},
+        'coverage':{'market_days':len(data['market']),'matched_days':len(data['market'])}}
     return data
 
 

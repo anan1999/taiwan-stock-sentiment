@@ -121,3 +121,11 @@
 !/test_sector_rotation.cjs
 !/test_sector_watch.py
 !/test_sector_pipeline.py
+!/total_return.py
+!/TOTAL_RETURN.md
+!/total_return_research.py
+!/total_return_view.js
+!/test_total_return.py
+!/test_total_return_research.py
+!/test_total_return_view.cjs
+!/test_total_return_pipeline.py

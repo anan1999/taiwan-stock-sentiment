@@ -34,6 +34,7 @@ jobs:
       - run: node test_events.cjs
       - run: node test_patterns.cjs
       - run: node test_sector_rotation.cjs
+      - run: node test_total_return_view.cjs
       - run: python -B ci_fixture.py
       - run: node test_ci_dashboard.cjs
       - run: npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1

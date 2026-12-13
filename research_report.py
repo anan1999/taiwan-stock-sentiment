@@ -5,7 +5,7 @@ from research_dataset import build
 from walkforward import evaluate
 from research_risk import equity_curve,risk_summary,block_bootstrap,benjamini_hochberg
 
-def attach_risk(evaluation,prices):
+def attach_risk(evaluation,prices,*,window_end=None):
     params=evaluation["params"]
     costs={key:params[key] for key in ("fee_bps","tax_bps","slippage_bps")}
     trades=evaluation["trades"]
@@ -15,6 +15,12 @@ def attach_risk(evaluation,prices):
                 "strategy_curve":[],"benchmark_curve":[]}
     start=evaluation["folds"][0]["test_start"]
     end=max([evaluation["folds"][-1]["test_end"]]+[t["exit_date"] for t in trades+baseline])
+    if window_end is not None:
+        from walkforward import _day
+        _day(window_end)
+        if window_end<end:
+            raise ValueError("Common risk window cannot truncate trades or test dates")
+        end=window_end
     strategy=equity_curve(trades,prices,start=start,end=end,**costs)
     benchmark=equity_curve(baseline,prices,start=start,end=end,**costs)
     if [x["date"] for x in strategy]!=[x["date"] for x in benchmark]:
@@ -29,9 +35,11 @@ def attach_risk(evaluation,prices):
             "daily_excess":bootstrap,"strategy_curve":strategy,"benchmark_curve":benchmark}
 
 def main():
-    prices={}
-    for path in (ROOT/"watch_cache").glob("[0-9]"*6+".json"):
-        prices.update(json.loads(path.read_bytes()))
+    from total_return import read_price_calendar
+    raw=read_price_calendar(ROOT)
+    if raw['invalid_months']:
+        raise ValueError('Invalid raw price months; existing research report preserved')
+    prices=raw['prices']
     reports={}
     for mode,explore in (("point_in_time",False),("exploratory",True)):
         dataset=build(exploratory=explore)
