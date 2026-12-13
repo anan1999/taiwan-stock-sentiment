@@ -42,6 +42,14 @@ def synthetic_data():
                 10, 4, 3, "synthetic", [2 + i % 3, 5 - i % 3, 2, 1],
                 score, {code: score}, argument, [2, 1, 1],
             ])
+    last=data["rows"][-1][0]
+    data["events"]={"items":[
+        {"id":"synthetic-announcement","source":"TWSE","kind":"announcement","title":"合成事件 <範例>","codes":["T001"],
+         "published_at":last+"T08:00:00+08:00","fetched_at":last+"T08:30:00+08:00","url":"https://mops.twse.com.tw/mops/#/web/t05st01"},
+        {"id":"synthetic-news","source":"NEWS","kind":"news","title":"合成新聞","codes":[],
+         "published_at":last+"T10:00:00+08:00","fetched_at":last+"T10:30:00+08:00","url":"https://www.cna.com.tw/news/afe/000000000000.aspx"}],
+        "sources":{"TWSE":{"status":"ok","updated_at":last+"T08:30:00+08:00","count":1,"error":None},
+                   "NEWS":{"status":"ok","updated_at":last+"T10:30:00+08:00","count":1,"error":None}}}
     return data
 
 

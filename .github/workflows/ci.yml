@@ -31,6 +31,7 @@ jobs:
       - run: node test_regimes.cjs
       - run: node test_watchlist.cjs
       - run: node test_observation.cjs
+      - run: node test_events.cjs
       - run: python -B ci_fixture.py
       - run: node test_ci_dashboard.cjs
       - run: npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1

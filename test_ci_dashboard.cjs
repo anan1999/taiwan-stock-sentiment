@@ -26,7 +26,7 @@ function checkDom() {
     controls[id].value = value
   }
   const script = html.split('<script>')[1].split('</script>')[0]
-  vm.runInNewContext(script, {document: {getElementById: id => controls[id]}, Option: function() {}},
+  vm.runInNewContext(script, {URL,document: {getElementById: id => controls[id]}, Option: function() {}},
     {filename: 'synthetic-dashboard.js', timeout: 10000})
   assert.ok(controls.headline.textContent.includes(days.at(-1)))
   assert.match(controls.observation.innerHTML, /符合 3 項門檻/)
@@ -34,6 +34,12 @@ function checkDom() {
   assert.match(controls.reasonList.innerHTML, /&lt;範例&gt;/)
   assert.match(controls.lens.innerHTML, /模擬甲業/)
   assert.match(controls.insights.innerHTML, /<polyline/)
+  assert.match(controls['event-list'].innerHTML,/中央通訊社/)
+  assert.match(controls['event-list'].innerHTML,/&lt;範例&gt;/)
+  controls['event-mode'].value='saved';controls['event-mode'].onchange()
+  assert.match(controls['event-list'].innerHTML,/截止前已取得/)
+  assert.doesNotMatch(controls['event-list'].innerHTML,/>合成新聞</)
+  controls['event-mode'].value='latest';controls['event-mode'].onchange()
   assert.match(controls.returns.innerHTML, /n=\d+/)
   controls.search.value = 'NO_MATCH'
   controls.search.onchange()
@@ -61,6 +67,15 @@ async function checkBrowser() {
       assert.deepEqual(errors, [])
       assert.match(await page.innerText('#stamp'), /synthetic/)
       assert.match(await page.innerText('#observation'), /符合 3 項門檻/)
+      await page.selectOption('#event-mode','saved')
+      assert.match(await page.innerText('#event-list'),/合成事件/)
+      assert.doesNotMatch(await page.innerText('#event-list'),/合成新聞/)
+      await page.fill('#keyword','合成事件')
+      await page.press('#keyword','Enter')
+      assert.match(await page.innerText('#event-list'),/合成事件/)
+      await page.fill('#keyword','')
+      await page.press('#keyword','Enter')
+      await page.selectOption('#event-mode','latest')
       assert.ok(await page.isVisible('#plot svg.chart'))
       await page.fill('#watchlist-code', 'T001')
       await page.click('#watchlist button[type="submit"]')

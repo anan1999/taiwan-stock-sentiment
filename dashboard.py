@@ -8,11 +8,17 @@ from market_watch import CACHE, refresh
 from stock_watch import refresh_stock
 import flows
 import futures_watch
+import event_sources
 import derivatives
 import market_lens
 import math
 
 STEPS=[]
+
+
+def event_source_failures(data):
+    sources=data.get("sources",{}) if isinstance(data,dict) else {}
+    return [name for name in event_sources.URLS if sources.get(name,{}).get("status")!="ok"]
 
 
 def run(name,fn,*args):
@@ -22,6 +28,11 @@ def run(name,fn,*args):
     try:
         value=fn(*args)
         record['result']='ok'
+        if name=='event_sources':
+            failures=event_source_failures(value)
+            if failures:
+                record['result']='SourceUnavailable'
+                record['sources_failed']=failures
         return value
     except Exception as e:
         record['result']=type(e).__name__
@@ -62,7 +73,7 @@ def validate(data):
 def render_html(data):
     payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
     template=(ROOT/'watch.html').read_text(encoding='utf8')
-    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js'))
+    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js'))
     html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
     return html
 
@@ -70,6 +81,7 @@ def render_html(data):
 def publish(review=False):
     import stance,tone,aspects,arguments_local
     data=json.loads((CACHE/'summary.json').read_bytes())
+    data['events']=event_sources.load_events()
     data['stocks']={p.stem:json.loads(p.read_bytes()) for p in (CACHE/'prices').glob('*.json') if p.stem.isdigit()}
     data['flows']=json.loads(flows.PATH.read_bytes()) if flows.PATH.exists() else {}
     future_path=CACHE/'futures.json'
@@ -108,6 +120,7 @@ if __name__=='__main__':
     args=parser.parse_args()
     if args.refresh:
         run('market',refresh)
+        event_result=run('event_sources',event_sources.update)
         run('options',derivatives.update)
         run('futures',futures_watch.update)
         run('sector_mapping',market_lens.refresh)
@@ -119,4 +132,6 @@ if __name__=='__main__':
     if args.refresh:
         run('flow_data',flows.update,True)
     publish(review=args.refresh and not args.no_local_review)
+    if args.refresh and event_source_failures(event_result):
+        raise SystemExit(1)
 
