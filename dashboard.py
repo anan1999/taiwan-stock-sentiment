@@ -1,0 +1,104 @@
+"""Local report coordinator. Only publish a fully validated snapshot."""
+import argparse
+import json
+from datetime import datetime
+from time import perf_counter
+from daily_common import ROOT, atomic_write, TAIPEI
+from market_watch import CACHE, refresh
+from stock_watch import refresh_stock
+import flows
+import derivatives
+import market_lens
+import math
+
+STEPS=[]
+
+
+def run(name,fn,*args):
+    started=perf_counter()
+    record={'stage':name,'time':datetime.now(TAIPEI).isoformat(timespec='seconds')}
+    STEPS.append(record)
+    try:
+        value=fn(*args)
+        record['result']='ok'
+        return value
+    except Exception as e:
+        record['result']=type(e).__name__
+        raise
+    finally:
+        record['seconds']=round(perf_counter()-started,2)
+        atomic_write(CACHE/'last_run.json',json.dumps(STEPS,indent=2,ensure_ascii=False))
+
+
+def validate(data):
+    if not data['rows'] or not data['market'] or 'ids' in data:
+        raise ValueError('Missing series or internal ids exposed')
+    for r in data['rows']:
+        if (len(r)!=14 or sum(r[9])!=r[5] or r[5]<r[6]+r[7] or
+                (r[10] is not None and not -100<=r[10]<=100)):
+            raise ValueError('Invalid sentiment record')
+        if len(r[13])!=3 or any(type(v)!=int or v<0 for v in r[13]) or sum(r[13])>r[5]:
+            raise ValueError('Invalid comment cues')
+        if set(r[11])-set(r[2]) or any(x is not None and not -100<=x<=100 for x in r[11].values()):
+            raise ValueError('Stock attribution mismatch')
+        if not isinstance(r[12],dict) or (r[12] and not all(isinstance(r[12].get(k),str) for k in ['kind','horizon','confidence','evidence'])):
+            raise ValueError('Invalid argument schema')
+    for date,values in data['options'].items():
+        if date not in data['market'] or any(not math.isfinite(x) or x<0 for x in values.values() if x is not None):
+            raise ValueError('Invalid options row')
+    if any(len(v)!=3 or min(v)<=0 for v in data['market'].values()):
+        raise ValueError('Invalid price or volume')
+    if any(len(v)!=7 or k not in data['market'] for k,v in data['flows'].items()):
+        raise ValueError('Flow date mismatch')
+
+
+def publish(review=False):
+    import stance,tone,aspects,arguments_local
+    data=json.loads((CACHE/'summary.json').read_bytes())
+    data['stocks']={p.stem:json.loads(p.read_bytes()) for p in (CACHE/'prices').glob('*.json') if p.stem.isdigit()}
+    data['flows']=json.loads(flows.PATH.read_bytes()) if flows.PATH.exists() else {}
+    data['options']=json.loads(derivatives.PATH.read_bytes()) if derivatives.PATH.exists() else {}
+    arguments={'ids':data['ids'],'rows':[r.copy() for r in data['rows']],'names':data['names']}
+    lens=run('market_lens',market_lens.enrich,data)
+    data['sectors']=lens['sectors']
+    run('extract_arguments',arguments_local.enrich,arguments)
+    import review_arguments
+    try:
+        run('local_second_opinion',review_arguments.review,arguments,review)
+    except (OSError,ImportError,RuntimeError,ValueError,KeyError) as exc:
+        print('Optional local second opinion unavailable:',type(exc).__name__)
+    run('comment_stance',stance.enrich,data)
+    run('title_finbert',tone.enrich,data)
+    run('stock_clauses',aspects.enrich,dict(data,ids=arguments['ids']))
+    for row,source,cues in zip(data['rows'],arguments['rows'],lens['cues'],strict=True):
+        if len(source)!=10 or row[:9]!=source[:9]:
+            raise ValueError('Argument alignment mismatch')
+        row.extend([source[9],cues])
+    run('quality_checks',validate,data)
+    payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
+    template=(ROOT/'watch.html').read_text(encoding='utf8')
+    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js'))
+    html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
+    run('publish',atomic_write,ROOT/'dashboard.html',html)
+    print('Articles, comments, days, issues, flow dates:',len(data['rows']),sum(r[5] for r in data['rows']),
+          len(set(r[0] for r in data['rows'])),len(data['issues']),len(data['flows']))
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--refresh',action='store_true')
+    parser.add_argument('--publish-only',action='store_true')
+    args=parser.parse_args()
+    if args.refresh:
+        run('market',refresh)
+        run('options',derivatives.update)
+        run('sector_mapping',market_lens.refresh)
+        for code in {'2330',*(p.stem for p in (CACHE/'prices').glob('*.json'))}:
+            run('stock_'+code,refresh_stock,code)
+    if not args.publish_only:
+        from watch_data import build
+        run('read_and_score',build)
+    if args.refresh:
+        run('flow_data',flows.update,True)
+    publish(review=args.refresh)
+

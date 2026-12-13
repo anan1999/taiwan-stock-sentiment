@@ -1,0 +1,179 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股感觀測站 ｜ 台股社群情緒</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f4;color:#183432;font:14px/1.6 "Microsoft JhengHei",Arial,sans-serif;font-variant-numeric:tabular-nums}header{background:#103532;color:white}main,.wrap{max-width:1350px;margin:auto;padding:22px 4%}.wrap,.flex,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-size:23px;font-weight:bold;letter-spacing:2px}.logo{vertical-align:middle;margin-right:12px}.sub,small{font-size:12px;color:#607773}.sub{letter-spacing:2px;color:#9cded1}.tools{justify-content:flex-start;margin-bottom:18px}input,select,button{background:white;color:inherit;border:1px solid #cfddda;border-radius:8px;padding:9px;font:inherit;max-width:100%}button{cursor:pointer}button:hover,.active{background:#126657;color:white}#export{margin-left:auto}.cards,.split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}.split{grid-template-columns:minmax(0,1.85fr) minmax(310px,1fr)}section,details{background:#fff;border:1px solid #dfe7e4;border-radius:15px;padding:18px;min-width:0}h2{font-size:17px;margin:0 0 8px}h1{font-size:24px;margin:0}b.big{font:600 31px/1.55 Arial;display:block}.up{color:#c54933}.down{color:#087860}.muted{color:#607773}.notice{background:#fdf3dd;color:#775822;padding:9px 15px;border-radius:8px;margin:12px 0}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}td,th{padding:9px 6px;border-bottom:1px solid #edf1ef}th{font-size:12px;color:#57706e}td:first-child,th:first-child{text-align:left}.scroll{overflow:auto;max-height:430px}td.title{text-align:left;white-space:normal;min-width:220px}.link{padding:0;border:0;color:#086455;font-weight:bold}summary{cursor:pointer;font-weight:bold}.bar{display:flex;height:11px;border-radius:5px;overflow:hidden;margin:8px 0}.legend{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px}.chart{width:100%;display:block;min-height:190px}#hover{background:#eef6f3;padding:7px;font-size:13px}p{margin:9px 0}details{margin:16px 0}footer{color:#59716e;padding:14px 0}#issues{max-height:200px;overflow:auto}#search{width:184px}
+@media(max-width:900px){.cards{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}section{padding:13px}.brand{font-size:20px}#export{margin-left:0}.tools{gap:6px}b.big{font-size:25px}.chart{min-height:130px}}
+.researchGrid{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:14px;margin:16px 0}.gauge{background:#113d38;color:#f6fffc}.gauge small{color:#bbdad0}.meter{display:grid;grid-template-columns:65px 1fr 46px;gap:8px;align-items:center;font-size:12px;margin:6px 0}.meter div{background:#315a55;border-radius:8px;overflow:hidden}.meter i{display:block;background:#87dcca;height:6px}.meter b{text-align:right}.scale{height:9px;border-radius:8px;background:linear-gradient(to right,#4cb4a7,#f2db97,#ed7857);position:relative;margin:9px 0}.scale i{position:absolute;width:4px;top:-4px;height:17px;background:white;border-radius:4px;transform:translateX(-50%)}hr{border:0;border-top:1px solid #eee;margin:14px 0}.researchGrid td{padding:6px 3px}.researchGrid table{font-size:13px}
+@media(max-width:1050px){.researchGrid{grid-template-columns:1fr 1fr}.researchGrid section:last-child{grid-column:1/-1}}
+@media(max-width:680px){.researchGrid{grid-template-columns:1fr}}
+#reasonList{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;white-space:normal}article{background:#f5f8f7;border-left:3px solid #72ad9e;border-radius:7px;padding:14px;overflow-wrap:anywhere}article p{line-height:1.8}.compact{max-height:240px}nav{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px}nav a{border-bottom:2px solid #96bfb4;color:#126657;font-weight:600;text-decoration:none;padding:4px 8px}nav a:hover{background:#deece7}#reasonBlock{margin:16px 0}#reasonList small{display:block}#insights .split{grid-template-columns:1.2fr 1fr}@media(max-width:800px){#reasonList,#insights .split{grid-template-columns:1fr}}
+</style>
+<header><div class="wrap"><div class="brand"><svg class="logo" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#a3e4ce"/><path d="M5 22H12L16 11L22 31L27 17L30 22H36" stroke="#103532" stroke-width="3" fill="none"/></svg>股感觀測站</div><div class="sub" id="stamp"></div></div></header>
+<main>
+<div class="tools"><select id="source" aria-label="來源"><option value="">所有來源</option></select><input id="search" list="codes" placeholder="代號或名稱 · 全市場" aria-label="個股"><datalist id="codes"></datalist><input id="keyword" placeholder="搜尋標題" size="10" aria-label="搜尋標題"><select id="period" aria-label="期間"><option value="0">全部期間</option><option value="365">近一年</option><option value="90">近 90 天</option><option value="30">近 30 天</option><option value="7">近 7 天</option></select><button id="reset">重設</button><button id="export">匯出每日 CSV ↓</button></div>
+<nav><a href="#headline">情緒總覽</a><a href="#lens">產業與轉折</a><a href="#panic">恐慌分布</a><a href="#insights">選擇權與個股</a><a href="#reasonBlock">論點原文</a><a href="#marketPlot">歷史走勢</a><a href="#results">訊號回測</a></nav><div class="flex"><h1 id="headline"></h1><span id="coverage" class="muted"></span></div>
+<div id="notice"></div><div id="cards" class="cards"></div>
+<div id="context"></div><div id="research"></div><div id="lens"></div><div id="insights"></div>
+<section id="reasonBlock"><div class="flex"><h2>投資論點摘錄　<small id="reasonCount"></small></h2><select id="kind" aria-label="論點分類"><option value="">全部論點</option></select></div>
+<small>摘錄自原文，依留言數排序。期限和語氣由文字線索推估。個股分數取自同篇文章，未必來自摘錄句。本機 Qwen 僅抽查近期熱門摘錄的分類，歧異供人工核對。</small><div class="scroll" id="reasonList"></div></section>
+<div class="split" id="marketPlot"><section><div class="flex"><h2>情緒與行情</h2><select id="asset" aria-label="行情與回測標的"><option value="TAIEX">加權指數</option></select></div>
+<div class="legend"><span style="color:#bb5736">● 文章情緒</span><span style="color:#137c74">● 留言情緒</span><span>━ 收盤價（右軸）</span><span>▥ 成交量</span></div>
+<div id="plot"></div><div id="hover"></div><small>移動滑鼠查看每日數據，點選圖表切換觀察日。缺少社群資料的日期留白。</small></section>
+<section><h2>當日情緒拆解</h2><div id="moods"></div><hr style="border:0;border-top:1px solid #edf1ef;margin:19px 0"><div id="dif"></div></section></div>
+<div class="split"><section><div class="flex"><h2>熱門討論</h2><select id="scope"><option value="day">觀察日</option><option value="all">所選期間</option></select></div><div class="scroll" id="posts"></div><button id="more">再看 30 篇</button></section>
+<section><h2>個股聲量排行</h2><small>依目前討論範圍統計，點名稱篩選</small><div class="scroll" id="rank"></div></section></div>
+<section id="panic" style="margin-bottom:16px"></section><section id="results"><div class="flex"><h2 id="testtitle">情緒與後續報酬</h2><select id="signal"><option value="a">文章情緒</option><option value="c">留言情緒</option><option value="ai">FinBERT 標題</option><option value="stance">留言多空</option><option value="center">恐貪指數減 50</option><option value="aspect">個股子句語氣</option><option value="vix">臺灣 VIX 相對排名</option><option value="pc">成交量 P/C 相對排名</option><option value="oi">未平倉 P/C 相對排名</option></select></div>
+<p class="muted">以所選期間的每日訊號分組。選擇權訊號為前收百分位減 50，正值表示相對高，不表示看漲。個股語氣依每篇可歸屬標的取平均，搜尋單一代碼時只計該股。基準價取觀察日之後首個交易日收盤，計算再過 1、5、20 個交易日的平均價格報酬、上漲率與樣本數。</p><div class="scroll" id="returns"></div>
+<p id="warning" class="notice"></p></section>
+<details><summary>指標怎麼讀 · 資料來源與品質</summary><div id="quality"></div><p>每日上午 09:00 截止，PTT 只計前 24 小時發文且從發文分鐘至截止前的留言，無法辨認時間者排除。外部匯入依來源定義。文章含標題與正文，另加股市用語，與原始 TXT 正文統計不同。四類詞彙按命中次數累計，情緒值 = 100 ×（快樂 − 恐懼 − 憤怒 − 悲傷）÷ 總命中次數。沒有命中顯示 —。分數衡量用詞，無法可靠判斷反諷、否定或實際多空立場。長文與大量回覆可能主導結果。</p><p>依目前上市櫃公司簡稱、代號與部分別名識別標題及正文，留言歸入原文章。每篇每股計一次，一文可多股。歷史更名、常用詞與數字可能造成誤判。行情來源為證交所 FMTQIK 與 STOCK_DAY，皆未還原權息。歷史爬取可能只涵蓋部分文章。</p><p>FinBERT 中文模型估計標題的正向機率減負向機率，乘以 100 後逐篇取平均。模型原始訓練資料為分析師報告，尚未在台灣股板標註驗證。留言多空依明確方向詞分類，疑問、否定、雙向與玩笑語句盡量排除。多空值為 100 ×（多 − 空）／（多 ＋ 空），分歧度為 200 × 較少方則數／可判讀留言數，每則留言算一次。</p><p>恐貪指數為此工具自訂。五項各用前 20 個有資料觀察日的相對排名，同分取中間，每項至少 5 個可用先例，當日至少 3 篇及 5 則可判讀多空留言；缺項不補。20、40、60、80 為分級邊界。切換期間會改變可用歷史。籌碼資料源為證交所 BFI82U 及 MI_MARGN，僅取觀察日前一交易日，未納入恐貪分數。</p><div id="issues"></div></details>
+<footer>本機資料快照 · 自訂研究指標 · PTT Stock ／ TWSE ／ TPEx　｜　重新執行 ptt.bat 更新</footer></main>
+<script id="data" type="application/json">__DATA__</script><script>
+const D=JSON.parse(document.getElementById('data').textContent), $=id=>document.getElementById(id)
+const fmt=n=>n==null?'—':n.toLocaleString('zh-TW',{maximumFractionDigits:2}), esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const avg=a=>a.length?a.reduce((a,b)=>a+b,0)/a.length:null, sum=a=>a.reduce((a,b)=>a+b,0)
+const mood=a=>sum(a)?100*(2*a[0]/sum(a)-1):null
+const signed=(n,unit='')=>n==null?'—':'<span class="'+(n>0?'up':n<0?'down':'')+'">'+(n>0?'+':'')+n.toFixed(1)+unit+'</span>'
+const table=(head,rows)=>'<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((x,i)=>'<td'+(i===1&&head[1]==='標題'?' class="title"':'')+'>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+const dates=Object.keys(D.market).sort(),last=D.rows.map(x=>x[0]).sort().at(-1),dayms=86400000
+let series,days,rows,selected,prices,limit=30
+/*SIGNALS*/
+function aggregate(list){
+ let a=[0,0,0,0],c=[0,0,0,0],n=0,p=0,b=0
+ for(let r of list){for(let i=0;i<4;i++){a[i]+=r[3][i];c[i]+=r[4][i]}n+=r[5];p+=r[6];b+=r[7]}
+ return features({a:mood(a),c:mood(c),n,p,b,articles:list.length,at:a,ct:c},list)
+}
+function group(list,key){
+ let result=new Map()
+ for(let r of list)for(let k of key(r)){if(!result.has(k))result.set(k,[]);result.get(k).push(r)}
+ return result
+}
+function render(){
+ const term=$('search').value.trim().split(' ')[0],q=$('keyword').value.trim().toUpperCase(),period=+$('period').value
+ const start=period?Date.parse(last)-(period-1)*dayms:0
+ rows=D.rows.filter(r=>(!term||r[2].some(k=>k===term||D.names[k]?.includes(term)))&&(!q||r[1].toUpperCase().includes(q))&&(!$('source').value||r[8]===$('source').value)&&Date.parse(r[0])>=start)
+ series=new Map([...group(rows,r=>[r[0]])].map(([k,v])=>[k,aggregate(v)]))
+ days=[...series.keys()].sort();selected=days.at(-1);prices=$('asset').value==='TAIEX'?D.market:D.stocks[$('asset').value]
+ $('coverage').textContent=days.length+' 個觀察日　·　'+fmt(rows.length)+' 篇　·　'+fmt(sum(rows.map(r=>r[5])))+' 則留言'
+ $('notice').innerHTML=!selected?'<div class="notice">無符合資料，請調整條件。</div>':(selected!==last?'<div class="notice">最近符合條件的日期為 '+selected+'。</div>':'')
+ $('export').disabled=!selected
+ deriveSignals(series,days,dates,prices)
+ enrichSeries(D,series,rows,dates,term)
+ draw();detail();backtest()
+}
+function detail(){
+ research()
+ $('reasonBlock').hidden=!selected
+ insights()
+ regimeView()
+ limit=30
+ $('headline').textContent=selected?'觀察日　'+selected+'　09:00':'無觀察日'
+ if(!selected){for(let id of ['cards','context','moods','dif','posts','rank','hover'])$(id).innerHTML='';$('more').hidden=true;return}
+ let s=series.get(selected),prior=series.get(days[days.indexOf(selected)-1])
+ let priceDay=Object.keys(prices).filter(d=>d<selected&&Date.parse(selected)-Date.parse(d)<=12*dayms).sort().at(-1),price=prices[priceDay]
+ let card=(label,value,sub)=>'<section><span class="muted">'+label+'</span><b class="big">'+value+'</b><small>'+sub+'</small></section>'
+ $('cards').innerHTML=card('文章情緒',signed(s.a),fmt(s.articles)+' 篇 · '+fmt(sum(s.at))+' 次命中')+card('留言情緒',signed(s.c),fmt(s.n)+' 則 · '+fmt(sum(s.ct))+' 次命中')+card('PTT 推／噓',fmt(s.p)+' / '+fmt(s.b),'推噓不計入詞彙分數')+card($('asset').selectedOptions[0].text+' 前收',fmt(price?.[0]),price?priceDay+' · '+fmt(price[2]/1e8)+' 億元':'無行情')
+ $('moods').innerHTML=[['文章',s.at],['留言',s.ct]].map(([key,v])=>'<p>'+key+'　<small>共 '+fmt(sum(v))+' 次</small></p><div class="bar">'+v.map((x,i)=>'<i style="width:'+(100*x/(sum(v)||1))+'%;background:'+['#e17b56','#187e76','#655e92','#a8c4d1'][i]+'"></i>').join('')+'</div><div class="legend">'+v.map((x,i)=>'<span>'+['快樂','恐懼','憤怒','悲傷'][i]+' '+fmt(x)+'</span>').join('')+'</div>').join('')
+ $('dif').innerHTML='<b>留言與文章分差　'+signed(s.c!=null&&s.a!=null?s.c-s.a:null)+'</b><p>較前一觀察日文章數　'+signed(prior?s.articles-prior.articles:null,' 篇')+'</p><small>範圍 −100 至 +100。詞典負面類別較多，適合與自身歷史比較。</small>'
+ let index=days.indexOf(selected),history=days.slice(Math.max(0,index-20),index).map(d=>series.get(d))
+ let benchmark=(key,label)=>{
+  let v=history.map(r=>r[key]).filter(x=>x!=null)
+  if(v.length<5||s[key]==null)return label+' 樣本不足'
+  let percentile=100*(v.filter(x=>x<s[key]).length+v.filter(x=>x===s[key]).length/2)/v.length
+  return label+' '+signed(s[key]-avg(v))+' 分（第 '+Math.round(percentile)+' 百分位）'
+ }
+ let ratio=history.length?s.articles/avg(history.map(x=>x.articles)):null
+ $('context').innerHTML='<section><b>相較前 '+history.length+' 個觀察日均值</b>　'+benchmark('a','文章')+'　'+benchmark('c','留言')+'　篇數 '+(ratio==null?'—':ratio.toFixed(2)+' 倍')+'<br><small>僅計所選範圍內有資料的日期。歷史抓取有缺口，部分日期只收錄部分文章，聲量變化可能受影響。</small></section>'
+ showDay(selected);lists()
+}
+function lists(){
+ let list=rows.filter(r=>$('scope').value==='all'||r[0]===selected).sort((a,b)=>b[5]-a[5])
+ $('posts').innerHTML=table(['日期','標題','留言','文章分','留言分','AI 標題'],list.slice(0,limit).map(r=>[r[0].slice(2)+'<br><small>'+esc(r[8])+'</small>',esc(r[1]),fmt(r[5]),signed(mood(r[3])),signed(mood(r[4])),signed(r[10])]))
+ $('more').hidden=limit>=list.length
+ $('rank').innerHTML=table(['名稱','篇數','文章分','留言分'],[...group(list,r=>r[2])].sort((a,b)=>b[1].length-a[1].length).slice(0,80).map(([code,v])=>{let s=aggregate(v);return ['<button class="link" data-code="'+esc(code)+'">'+esc(code+' '+D.names[code])+'</button>',v.length,signed(s.a),signed(s.c)]}))
+}
+function showDay(d){
+ let s=series.get(d),p=prices[d]
+ $('hover').innerHTML=d+'　文章 '+signed(s?.a)+'　留言 '+signed(s?.c)+'　收盤 '+fmt(p?.[0])+'　成交量 '+(p?fmt(p[1]/1e4)+' 萬股':'—')
+}
+function draw(){
+ if(!days.length){$('plot').innerHTML='';return}
+ const end=Date.parse(last),start=Math.min(Date.parse(days[0]),end-6*dayms),span=end-start
+ let x=d=>48+644*(Date.parse(d)-start)/span,y=v=>125-v*1.02
+ let bars=dates.filter(d=>prices[d]&&Date.parse(d)>=start&&d<=last),values=bars.map(d=>prices[d][0])
+ let high=Math.max(...values),low=Math.min(...values),vol=Math.max(...bars.map(d=>prices[d][1]),1)
+ let svg='<svg class="chart" viewBox="0 0 770 310" style="font:13px Arial;fill:#677f7a;cursor:crosshair">'
+ for(let n of [-100,-50,0,50,100])svg+='<path d="M48 '+y(n)+'H692" stroke="#dce5e1"/><text x="7" y="'+(y(n)+4)+'">'+n+'</text>'+(bars.length?'<text x="701" y="'+(y(n)+4)+'">'+fmt(low+(high-low)*(n+100)/200)+'</text>':'')
+ let path='',prev
+ for(let d of bars){
+  let p=prices[d],a=x(d)
+  path+=(!prev||Date.parse(d)-Date.parse(prev)>dayms*10?'M':'L')+a+' '+y(200*(p[0]-low)/(high-low||1)-100)
+  svg+='<path stroke="#adbfbd" stroke-width="'+Math.min(12,Math.max(.8,445*dayms/span))+'" d="M'+a+' 275v-'+(37*p[1]/vol)+'"/>'
+  prev=d
+ }
+ svg+='<path stroke="#324865" stroke-width="1.8" fill="none" d="'+path+'"/>'
+ for(let d of days)for(let key of ['a','c']){
+  let n=series.get(d)[key];if(n==null)continue
+  svg+='<circle cx="'+x(d)+'" cy="'+y(n)+'" r="'+(days.length>70?3:5)+'" opacity=".85" fill="'+(key==='a'?'#c3552e':'#087970')+'"/>'
+ }
+ for(let i=0;i<=Math.min(4,span/dayms);i++){let t=i/Math.min(4,span/dayms);svg+='<text text-anchor="middle" x="'+(48+644*t)+'" y="300">'+new Date(start+t*span).toISOString().slice(0,10)+'</text>'}
+ $('plot').innerHTML=svg+'</svg>'
+ let el=$('plot').firstChild
+ function nearest(e,keys){
+  let point=new DOMPoint(e.clientX,e.clientY).matrixTransform(el.getScreenCTM().inverse())
+  return keys.reduce((a,b)=>Math.abs(x(a)-point.x)<Math.abs(x(b)-point.x)?a:b)
+ }
+ el.onmousemove=e=>showDay(nearest(e,days.concat(bars)))
+ el.onmouseleave=()=>showDay(selected)
+ el.onclick=e=>{selected=nearest(e,days);detail()}
+}
+function testRows(){
+ let samples=[]
+ for(let d of days){
+  let v=series.get(d)[$('signal').value],i=dates.findIndex(k=>k>d)
+  if(v==null||i<0||!prices[dates[i]]||Date.parse(dates[i])-Date.parse(d)>12*dayms)continue
+  let ret=[1,5,20].map(h=>{
+   if(!prices[dates[i+h]]||dates.slice(i+1,i+h+1).some((k,j)=>Date.parse(k)-Date.parse(dates[i+j])>12*dayms))return null
+   return 100*(prices[dates[i+h]][0]/prices[dates[i]][0]-1)
+  })
+  samples.push({v,ret})
+ }
+ return samples
+}
+function backtest(){
+ let samples=testRows()
+ $('testtitle').textContent=$('asset').selectedOptions[0].text+' · 後續報酬'
+ $('returns').innerHTML=table(['分數區間','1 日','5 日','20 日'],[['全部',()=>true],['正值',v=>v>0],['零',v=>v===0],['負值',v=>v<0]].map(([label,fn])=>[label,...[0,1,2].map(i=>{
+  let values=samples.filter(s=>fn(s.v)).map(s=>s.ret[i]).filter(n=>n!=null)
+  return !values.length?'—':signed(avg(values),'%')+'<br><small>上漲 '+(100*values.filter(n=>n>0).length/values.length).toFixed(0)+'% · n='+values.length+'</small>'
+ })]))
+ $('warning').textContent='探索性歷史統計。舊檔沒有完整的採集時間，文章可能事後編輯，外部匯入留言可能晚於觀察日。僅在社群有觀察值的日期計算，週末可能重複使用同一前收及後續交易日，樣本會重疊。未計股息、成本與滑價，不能視為可交易績效。'
+}
+$('stamp').textContent='TAIWAN  /  本機更新 '+D.updated
+$('quality').textContent=D.files+' 份 PTT 日檔，'+D.duplicates+' 筆重複，'+D.issues.length+' 項讀取提示。加權指數涵蓋 '+dates[0]+' 至 '+dates.at(-1)+'，共 '+dates.length+' 個交易日。'
+$('issues').innerHTML=D.issues.map(x=>esc(x)).join('<br>')
+for(let k of new Set(D.rows.map(r=>r[8])))$('source').add(new Option(k,k))
+for(let k in D.stocks)$('asset').add(new Option(k+' '+(D.names[k]||''),k))
+for(let k in D.names)$('codes').append(new Option(k+' '+D.names[k],k+' '+D.names[k]))
+for(let id of ['period','source','asset','search','keyword'])$(id).onchange=render
+for(let id of ['keyword','search'])$(id).onkeydown=e=>{if(e.key==='Enter')render()}
+$('research').onclick=e=>{
+ const {day,code}=e.target.dataset
+ if(day){selected=day;detail()}
+ if(code){$('search').value=code;render()}
+}
+$('kind').onchange=insights
+$('insights').onclick=e=>{
+ const code=e.target.dataset.stock
+ if(code){const day=selected;$('search').value=code;render();if(series.has(day)){selected=day;detail()}}
+}
+$('signal').onchange=backtest
+$('scope').onchange=()=>{limit=30;lists()}
+$('rank').onclick=e=>{if(e.target.dataset.code){$('search').value=e.target.dataset.code;render();window.scrollTo(0,0)}}
+$('more').onclick=()=>{limit+=30;lists()}
+$('reset').onclick=()=>{for(let id of ['source','search','keyword'])$(id).value='';for(let id of ['asset','period','signal','scope','kind'])$(id).selectedIndex=0;render()}
+$('export').onclick=()=>{
+ let csv=['日期,篇數,留言數,推,噓,文章情緒,留言情緒,標題語氣,多空,分歧度,恐貪,五日報酬%,背離,偏多則數,偏空則數,疑似戲謔,前收日期,外資及陸資淨額元,投信淨額元,自營商淨額元,融資餘額元,融資變動元,融券餘額,融券變動,臺灣VIX,成交量PC%,未平倉PC%,VIX百分位,成交量PC百分位,未平倉PC百分位,個股語氣,可歸屬篇數,論點篇數,行情代號,收盤,股數,成交金額',...days.map(d=>{let s=series.get(d);return [d,s.articles,s.n,s.p,s.b,s.a,s.c,s.ai,s.stance,s.split,s.fg,s.momentum,s.div,s.v[0],s.v[1],s.v[3],s.closeDay,...(D.flows[s.closeDay]||Array(7).fill(null)),s.chain.vix.value,s.chain.pc.value,s.chain.oi.value,s.chain.vix.rank,s.chain.pc.rank,s.chain.oi.rank,s.aspect,s.aspectN,s.args,$('asset').value,...(prices[d]||[null,null,null])].join(',')})].join('\r\n')
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='sentiment_'+last+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+render()
+</script></html>
