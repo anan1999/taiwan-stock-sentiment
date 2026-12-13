@@ -93,3 +93,8 @@ python -m venv .venv
 ## 個股權息資料
 
 新增上市／上櫃官方除權息及公司行動來源，分開比較未還原價格與理論權息報酬。依原始行情範圍檢查兩市場必要報表，缺月份、缺價、前收不符或未知權益條件時停算。日常更新每次最多12個請求，首次可用CLI分批補齊，不需要模型。理論報酬假設除權息日按收盤再投資，未模擬支付時間、稅負或新股交易；不替換既有行情或回測。詳見 [CORPORATE_ACTIONS.md](CORPORATE_ACTIONS.md)。
+
+
+## 獨立資料收集
+
+`python -B -X utf8 collect_data.py --plan` 離線查看來源與到期狀態；`python -B -X utf8 collect_data.py --run --sources events futures` 執行選定來源。收集入口不呼叫模型、不計算情緒、不更新看板。來源、重試及限制見 [COLLECTION.md](COLLECTION.md)。

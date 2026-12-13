@@ -172,3 +172,9 @@
 !/test_actions_view.cjs
 !/test_corporate_actions.py
 !/verify_actions_math.py
+
+!/collect_data.py
+!/collect_worker.py
+!/COLLECTION.md
+!/test_collect_data.py
+!/test_collect_worker.py
