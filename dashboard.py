@@ -52,6 +52,14 @@ def validate(data):
         raise ValueError('Flow date mismatch')
 
 
+def render_html(data):
+    payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
+    template=(ROOT/'watch.html').read_text(encoding='utf8')
+    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js'))
+    html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
+    return html
+
+
 def publish(review=False):
     import stance,tone,aspects,arguments_local
     data=json.loads((CACHE/'summary.json').read_bytes())
@@ -75,10 +83,7 @@ def publish(review=False):
             raise ValueError('Argument alignment mismatch')
         row.extend([source[9],cues])
     run('quality_checks',validate,data)
-    payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
-    template=(ROOT/'watch.html').read_text(encoding='utf8')
-    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js'))
-    html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
+    html=render_html(data)
     run('publish',atomic_write,ROOT/'dashboard.html',html)
     print('Articles, comments, days, issues, flow dates:',len(data['rows']),sum(r[5] for r in data['rows']),
           len(set(r[0] for r in data['rows'])),len(data['issues']),len(data['flows']))
@@ -88,6 +93,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--refresh',action='store_true')
     parser.add_argument('--publish-only',action='store_true')
+    parser.add_argument('--no-local-review',action='store_true')
     args=parser.parse_args()
     if args.refresh:
         run('market',refresh)
@@ -100,5 +106,5 @@ if __name__=='__main__':
         run('read_and_score',build)
     if args.refresh:
         run('flow_data',flows.update,True)
-    publish(review=args.refresh)
+    publish(review=args.refresh and not args.no_local_review)
 

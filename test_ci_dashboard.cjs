@@ -1,0 +1,96 @@
+// Execute only the synthetic report produced by ci_fixture.py in this checkout.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const {pathToFileURL} = require('node:url')
+
+const file = path.join(__dirname, '.ci-synthetic', 'dashboard.html')
+const html = fs.readFileSync(file, 'utf8')
+assert.doesNotMatch(html, /__DATA__|\/\*SIGNALS\*\//)
+const payload = html.split('type="application/json">')[1].split('</script>')[0]
+const data = JSON.parse(payload)
+assert.equal(data.synthetic, true)
+assert.ok(data.rows.every(row => row.length === 14 && row[8] === 'synthetic'))
+const days = [...new Set(data.rows.map(row => row[0]))].sort()
+assert.ok(days.length >= 100 && Object.keys(data.market).length >= 100)
+
+function checkDom() {
+  const controls = {}
+  for (const [, id] of html.split('<script>')[0].matchAll(/ id="([\w-]+)"/g)) {
+    controls[id] = {value: '', innerHTML: '', textContent: '', add() {}, append() {},
+      firstChild: {}, selectedOptions: [{text: '加權指數'}]}
+  }
+  controls.data.textContent = payload
+  for (const [id, value] of Object.entries({asset: 'TAIEX', signal: 'a', period: '0', scope: 'day'})) {
+    controls[id].value = value
+  }
+  const script = html.split('<script>')[1].split('</script>')[0]
+  vm.runInNewContext(script, {document: {getElementById: id => controls[id]}, Option: function() {}},
+    {filename: 'synthetic-dashboard.js', timeout: 10000})
+  assert.ok(controls.headline.textContent.includes(days.at(-1)))
+  assert.match(controls.observation.innerHTML, /符合 3 項門檻/)
+  assert.match(controls.watchlist.innerHTML, /自選股情緒熱力圖/)
+  assert.match(controls.reasonList.innerHTML, /&lt;範例&gt;/)
+  assert.match(controls.lens.innerHTML, /模擬甲業/)
+  assert.match(controls.insights.innerHTML, /<polyline/)
+  assert.match(controls.returns.innerHTML, /n=\d+/)
+  controls.search.value = 'NO_MATCH'
+  controls.search.onchange()
+  assert.equal(controls.export.disabled, true)
+  assert.equal(controls.observation.innerHTML, '')
+  assert.equal(controls.cards.innerHTML, '')
+  console.log('Passed synthetic dashboard DOM checks')
+}
+
+async function checkBrowser() {
+  const {chromium} = require('playwright')
+  const browser = await chromium.launch({channel: process.env.PLAYWRIGHT_CHANNEL || undefined})
+  try {
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      const mobile = width < 600
+      const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile,
+        offline: true, serviceWorkers: 'block'})
+      page.setDefaultTimeout(10000)
+      const errors = []
+      page.on('pageerror', error => errors.push(error.message))
+      page.on('request', request => {
+        if (/^https?:/.test(request.url())) errors.push('Unexpected network request')
+      })
+      await page.goto(pathToFileURL(file).href)
+      assert.deepEqual(errors, [])
+      assert.match(await page.innerText('#stamp'), /synthetic/)
+      assert.match(await page.innerText('#observation'), /符合 3 項門檻/)
+      assert.ok(await page.isVisible('#plot svg.chart'))
+      await page.fill('#watchlist-code', 'T001')
+      await page.click('#watchlist button[type="submit"]')
+      const cells = page.locator('[data-watch-code="T001"]')
+      assert.equal(await cells.count(), 20)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        'Page must fit the ' + width + 'px viewport with the heatmap open')
+      await page.reload()
+      assert.equal(await cells.count(), 20)
+      assert.match(await page.innerText('#observation'), /本次新增 0 筆/)
+      await cells.first().click()
+      assert.equal(await page.inputValue('#search'), 'T001')
+      assert.ok((await page.innerText('#headline')).includes(days.at(-20)))
+      assert.doesNotMatch(await page.innerText('#posts'), /合成乙/)
+      await page.click('[data-watch-remove="T001"]')
+      assert.equal(await cells.count(), 0)
+      await page.click('#reset')
+      await page.selectOption('#period', '7')
+      assert.match(await page.innerText('#coverage'), /^7 個觀察日/)
+      assert.deepEqual(errors, [])
+      await page.close()
+      console.log('Passed Chromium synthetic dashboard checks at ' + width + 'x' + height)
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+if (process.argv.includes('--browser')) {
+  checkBrowser().catch(error => { console.error(error); process.exitCode = 1 })
+} else {
+  checkDom()
+}

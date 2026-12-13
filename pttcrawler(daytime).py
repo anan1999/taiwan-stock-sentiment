@@ -75,7 +75,9 @@ def parse_article(soup, number, url, start, end):
     counts["all"] = len(messages)
     if not separator:
         body = main.get_text().partition(date)[2]
-    return {"a_ID": number, "c_標題": title, "d_日期": date,
+    return {"source_url": url, "source_type": "daily_capture",
+            "fetched_at": datetime.now(TAIPEI).isoformat(timespec="seconds"),
+            "a_ID": number, "c_標題": title, "d_日期": date,
             "f_內文": body.replace("\n", "  "), "g_推文": messages, "h_推文總數": counts}
 
 

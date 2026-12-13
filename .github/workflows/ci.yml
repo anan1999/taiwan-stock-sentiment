@@ -1,0 +1,42 @@
+name: Offline dashboard checks
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install "requests>=2.32.3,<3" beautifulsoup4==4.12.3 jieba==0.42.1
+      - run: python -B -m unittest discover -v
+      - run: node test_regimes.cjs
+      - run: node test_watchlist.cjs
+      - run: node test_observation.cjs
+      - run: python -B ci_fixture.py
+      - run: node test_ci_dashboard.cjs
+      - run: npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: npx playwright install chromium
+      - name: Check synthetic dashboard in desktop and mobile Chromium
+        run: node test_ci_dashboard.cjs --browser

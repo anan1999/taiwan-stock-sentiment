@@ -17,6 +17,12 @@ function run(data){
 const t=run(D),s=t.get()
 console.log(t.days.at(-1),s)
 assert(elements.research.innerHTML.includes('FinBERT'))
+assert(elements.observation.innerHTML.includes('數據日報'))
+assert(elements.watchlist.innerHTML.includes('自選股'))
+assert(!elements.observation.innerHTML.includes('NaN'))
+t.render()
+assert(elements.observation.innerHTML.includes('本次新增 0 筆'))
+
 assert(!elements.research.innerHTML.includes('NaN'))
 assert.equal(t.percentile(0,[0,0,0,0,0]),50)
 assert.equal(t.percentile(1,[0,0,0,0]),null)

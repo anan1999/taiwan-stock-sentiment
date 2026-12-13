@@ -1,0 +1,52 @@
+"""Build an isolated, deterministic dashboard from invented observations only."""
+from datetime import date, timedelta
+
+from daily_common import ROOT, atomic_write
+from dashboard import render_html, validate
+
+OUTPUT = ROOT / ".ci-synthetic" / "dashboard.html"
+DAYS = 22 * 7
+
+
+def synthetic_data():
+    names = {"T001": "合成甲", "T002": "合成乙"}
+    data = {
+        "synthetic": True, "updated": "synthetic · 合成測試資料",
+        "files": 0, "duplicates": 0, "issues": [], "names": names,
+        "sectors": {"T001": "模擬甲業", "T002": "模擬乙業"},
+        "stocks": {code: {} for code in names},
+        "market": {}, "options": {}, "flows": {}, "rows": [],
+    }
+    for i in range(DAYS):
+        day = date(2024, 1, 1) + timedelta(days=i)
+        key = day.isoformat()
+        if day.weekday() < 5:
+            price = 100 + i + i % 13
+            data["market"][key] = [price, 1000000, price * 1000000]
+            for offset, quotes in enumerate(data["stocks"].values()):
+                close = price + offset * 20
+                quotes[key] = [close, 20000, close * 20000]
+            data["flows"][key] = [i * 1000, -5000, 1000, 10**9, 5000, 500, -2]
+            data["options"][key] = {"vix": 15 + i % 9, "pc": 80 + i % 15, "oi": 90 + i % 20}
+
+        # The final observation doubles volume and diverges from prior comment scores.
+        final = i == DAYS - 1
+        for j in range(12 if final else 6):
+            code = "T001" if j % 2 == 0 else "T002"
+            score = (i * 7 + j) % 101 - 50
+            argument = {"kind": "模擬分類", "horizon": "短期", "confidence": "中",
+                        "evidence": f"合成論點 {key} {j}，測試文字 <範例>。"}
+            data["rows"].append([
+                key, f"合成標題 {names[code]} {j}", [code],
+                [4 + i % 4, 1, 1, 1], [0, 9, 1, 0] if final else [5, 2, 2, 1],
+                10, 4, 3, "synthetic", [2 + i % 3, 5 - i % 3, 2, 1],
+                score, {code: score}, argument, [2, 1, 1],
+            ])
+    return data
+
+
+if __name__ == "__main__":
+    fixture = synthetic_data()
+    validate(fixture)
+    atomic_write(OUTPUT, render_html(fixture))
+    print(f"Synthetic dashboard: {OUTPUT.relative_to(ROOT)}, {DAYS} days, {len(fixture['rows'])} rows")

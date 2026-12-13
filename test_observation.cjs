@@ -1,0 +1,21 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
+const context=vm.createContext({})
+vm.runInContext('const avg=x=>x.length?x.reduce((a,b)=>a+b,0)/x.length:null;const sum=x=>x.reduce((a,b)=>a+b,0);'+fs.readFileSync('observation.js','utf8'),context)
+const config=context.alertSettings('bad')
+assert.equal(config.change,15)
+assert.equal(context.alertSettings('{"change":-1}').change,15)
+const baseline=Array.from({length:5},()=>({c:0,articles:10}))
+const current={c:-30,a:0,articles:30,ct:[0,10,0,0],at:[10,0,0,0]}
+assert.deepEqual(Array.from(context.observationAlerts(current,baseline,config),x=>x.id),['change','buzz','gap'])
+assert.equal(context.observationAlerts(current,baseline.slice(1),config).length,0)
+assert.equal(context.observationAlerts({...current,articles:2},baseline,config).length,0)
+const incomplete=Array.from({length:5},()=>({c:null,articles:10}))
+assert(!Array.from(context.observationAlerts(current,incomplete,config),x=>x.id).includes('change'))
+assert.deepEqual(context.noticeStorage('x','fallback'),'fallback')
+context.saveNotice('x',{count:1})
+assert.equal(context.noticeStorage('x',null).count,1)
+console.log('Passed observation thresholds and missing-data checks')
+
+context.localStorage={getItem(){return null},setItem(){throw Error('quota')}}
+context.saveNotice('quota',{count:2})
+assert.equal(context.noticeStorage('quota',null).count,2)

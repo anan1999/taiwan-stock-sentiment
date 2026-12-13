@@ -11,8 +11,8 @@
 <header><div class="wrap"><div class="brand"><svg class="logo" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#a3e4ce"/><path d="M5 22H12L16 11L22 31L27 17L30 22H36" stroke="#103532" stroke-width="3" fill="none"/></svg>股感觀測站</div><div class="sub" id="stamp"></div></div></header>
 <main>
 <div class="tools"><select id="source" aria-label="來源"><option value="">所有來源</option></select><input id="search" list="codes" placeholder="代號或名稱 · 全市場" aria-label="個股"><datalist id="codes"></datalist><input id="keyword" placeholder="搜尋標題" size="10" aria-label="搜尋標題"><select id="period" aria-label="期間"><option value="0">全部期間</option><option value="365">近一年</option><option value="90">近 90 天</option><option value="30">近 30 天</option><option value="7">近 7 天</option></select><button id="reset">重設</button><button id="export">匯出每日 CSV ↓</button></div>
-<nav><a href="#headline">情緒總覽</a><a href="#lens">產業與轉折</a><a href="#panic">恐慌分布</a><a href="#insights">選擇權與個股</a><a href="#reasonBlock">論點原文</a><a href="#marketPlot">歷史走勢</a><a href="#results">訊號回測</a></nav><div class="flex"><h1 id="headline"></h1><span id="coverage" class="muted"></span></div>
-<div id="notice"></div><div id="cards" class="cards"></div>
+<nav><a href="#watchlist">自選股</a><a href="#observation">日報與提示</a><a href="#headline">情緒總覽</a><a href="#lens">產業與轉折</a><a href="#panic">恐慌分布</a><a href="#insights">選擇權與個股</a><a href="#reasonBlock">論點原文</a><a href="#marketPlot">歷史走勢</a><a href="#results">訊號回測</a></nav><div class="flex"><h1 id="headline"></h1><span id="coverage" class="muted"></span></div>
+<section id="watchlist" style="margin:16px 0"></section><div id="observation"></div><div id="notice"></div><div id="cards" class="cards"></div>
 <div id="context"></div><div id="research"></div><div id="lens"></div><div id="insights"></div>
 <section id="reasonBlock"><div class="flex"><h2>投資論點摘錄　<small id="reasonCount"></small></h2><select id="kind" aria-label="論點分類"><option value="">全部論點</option></select></div>
 <small>摘錄自原文，依留言數排序。期限和語氣由文字線索推估。個股分數取自同篇文章，未必來自摘錄句。本機 Qwen 僅抽查近期熱門摘錄的分類，歧異供人工核對。</small><div class="scroll" id="reasonList"></div></section>
@@ -47,31 +47,32 @@ function group(list,key){
  for(let r of list)for(let k of key(r)){if(!result.has(k))result.set(k,[]);result.get(k).push(r)}
  return result
 }
-function render(){
+function render(preferredDay,silentAlerts=false){
  const term=$('search').value.trim().split(' ')[0],q=$('keyword').value.trim().toUpperCase(),period=+$('period').value
  const start=period?Date.parse(last)-(period-1)*dayms:0
  rows=D.rows.filter(r=>(!term||r[2].some(k=>k===term||D.names[k]?.includes(term)))&&(!q||r[1].toUpperCase().includes(q))&&(!$('source').value||r[8]===$('source').value)&&Date.parse(r[0])>=start)
  series=new Map([...group(rows,r=>[r[0]])].map(([k,v])=>[k,aggregate(v)]))
- days=[...series.keys()].sort();selected=days.at(-1);prices=$('asset').value==='TAIEX'?D.market:D.stocks[$('asset').value]
+ days=[...series.keys()].sort();selected=series.has(preferredDay)?preferredDay:days.at(-1);prices=$('asset').value==='TAIEX'?D.market:D.stocks[$('asset').value]
  $('coverage').textContent=days.length+' 個觀察日　·　'+fmt(rows.length)+' 篇　·　'+fmt(sum(rows.map(r=>r[5])))+' 則留言'
- $('notice').innerHTML=!selected?'<div class="notice">無符合資料，請調整條件。</div>':(selected!==last?'<div class="notice">最近符合條件的日期為 '+selected+'。</div>':'')
+ $('notice').innerHTML=!selected?'<div class="notice">無符合資料，請調整條件。</div>':(days.at(-1)!==last?'<div class="notice">最近符合條件的日期為 '+days.at(-1)+'。</div>':'')
  $('export').disabled=!selected
  deriveSignals(series,days,dates,prices)
  enrichSeries(D,series,rows,dates,term)
- draw();detail();backtest()
+ draw();observationSuppress=silentAlerts;try{detail()}finally{observationSuppress=false}backtest()
 }
 function detail(){
  research()
  $('reasonBlock').hidden=!selected
  insights()
  regimeView()
+ observationPanel()
  limit=30
  $('headline').textContent=selected?'觀察日　'+selected+'　09:00':'無觀察日'
  if(!selected){for(let id of ['cards','context','moods','dif','posts','rank','hover'])$(id).innerHTML='';$('more').hidden=true;return}
  let s=series.get(selected),prior=series.get(days[days.indexOf(selected)-1])
  let priceDay=Object.keys(prices).filter(d=>d<selected&&Date.parse(selected)-Date.parse(d)<=12*dayms).sort().at(-1),price=prices[priceDay]
  let card=(label,value,sub)=>'<section><span class="muted">'+label+'</span><b class="big">'+value+'</b><small>'+sub+'</small></section>'
- $('cards').innerHTML=card('文章情緒',signed(s.a),fmt(s.articles)+' 篇 · '+fmt(sum(s.at))+' 次命中')+card('留言情緒',signed(s.c),fmt(s.n)+' 則 · '+fmt(sum(s.ct))+' 次命中')+card('PTT 推／噓',fmt(s.p)+' / '+fmt(s.b),'推噓不計入詞彙分數')+card($('asset').selectedOptions[0].text+' 前收',fmt(price?.[0]),price?priceDay+' · '+fmt(price[2]/1e8)+' 億元':'無行情')
+ $('cards').innerHTML=card('文章情緒',signed(s.a),fmt(s.articles)+' 篇 · '+fmt(sum(s.at))+' 次命中')+card('留言情緒',signed(s.c),fmt(s.n)+' 則 · '+fmt(sum(s.ct))+' 次命中')+card('PTT 推／噓',fmt(s.p)+' / '+fmt(s.b),'推噓不計入詞彙分數')+card(esc($('asset').selectedOptions[0].text)+' 前收',fmt(price?.[0]),price?priceDay+' · '+fmt(price[2]/1e8)+' 億元':'無行情')
  $('moods').innerHTML=[['文章',s.at],['留言',s.ct]].map(([key,v])=>'<p>'+key+'　<small>共 '+fmt(sum(v))+' 次</small></p><div class="bar">'+v.map((x,i)=>'<i style="width:'+(100*x/(sum(v)||1))+'%;background:'+['#e17b56','#187e76','#655e92','#a8c4d1'][i]+'"></i>').join('')+'</div><div class="legend">'+v.map((x,i)=>'<span>'+['快樂','恐懼','憤怒','悲傷'][i]+' '+fmt(x)+'</span>').join('')+'</div>').join('')
  $('dif').innerHTML='<b>留言與文章分差　'+signed(s.c!=null&&s.a!=null?s.c-s.a:null)+'</b><p>較前一觀察日文章數　'+signed(prior?s.articles-prior.articles:null,' 篇')+'</p><small>範圍 −100 至 +100。詞典負面類別較多，適合與自身歷史比較。</small>'
  let index=days.indexOf(selected),history=days.slice(Math.max(0,index-20),index).map(d=>series.get(d))
@@ -159,12 +160,12 @@ for(let id of ['keyword','search'])$(id).onkeydown=e=>{if(e.key==='Enter')render
 $('research').onclick=e=>{
  const {day,code}=e.target.dataset
  if(day){selected=day;detail()}
- if(code){$('search').value=code;render()}
+ if(code){const day=selected;$('search').value=code;render(day)}
 }
 $('kind').onchange=insights
 $('insights').onclick=e=>{
  const code=e.target.dataset.stock
- if(code){const day=selected;$('search').value=code;render();if(series.has(day)){selected=day;detail()}}
+ if(code){const day=selected;$('search').value=code;render(day)}
 }
 $('signal').onchange=backtest
 $('scope').onchange=()=>{limit=30;lists()}
@@ -176,4 +177,5 @@ $('export').onclick=()=>{
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='sentiment_'+last+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 render()
+watchlistView()
 </script></html>

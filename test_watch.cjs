@@ -24,7 +24,7 @@ console.log('Backtest sample counts:',[0,1,2].map(i=>samples.filter(s=>s.ret[i]!
 console.log('Latest:',series.get([...series.keys()].sort().at(-1)))
 
 const filt = new Function('enrichSeries','deriveSignals','dates','D','$','last','dayms','group','aggregate','draw','detail','backtest',
- src.slice(src.indexOf('const fmt='),src.indexOf('const table='))+'let series,days,rows,selected,prices;'+src.slice(src.indexOf('function render'),src.indexOf('function detail'))+';render();return rows')
+ src.slice(src.indexOf('const fmt='),src.indexOf('const table='))+'let observationSuppress=false;let series,days,rows,selected,prices;'+src.slice(src.indexOf('function render'),src.indexOf('function detail'))+';render();return rows')
 for(const term of ['2330','台積電','無股票匹配','']){
  const controls=id=>({value: id==='search'?term:id==='asset'?'TAIEX':''})
  const a=filt(()=>{},()=>{},dates,D,controls,'2026-12-13',86400000,helpers.group,helpers.aggregate,()=>{},()=>{},()=>{})
