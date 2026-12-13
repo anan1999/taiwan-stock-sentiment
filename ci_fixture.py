@@ -87,6 +87,13 @@ def synthetic_data():
     members[0].update(status='tested',reason=None,trades=12,net=.2,benchmark=.1,mean_excess=.001,raw_p=1/65536,holm_p=432/65536,by_q=.043814343695950116)
     data['researchFamily']={'schema_version':1,'status':'available','as_of':last+'T16:00:00+08:00','risk_window_start':min(data['market']),'risk_window_end':last,'summary':{'planned':432,'tested':1,'untestable':431,'holm_rejections':1,'by_rejections':1},'members':members}
     data['emotionAlerts']={'schema_version':1,'status':'attention','report_day':last,'last_check':last+'T16:00:00+08:00','native_enabled':True,'native':{'status':'accepted','history_match':True,'display':'unverified'},'events':[{'scope':'market','id':'change','day':last,'at':last+'T16:00:00+08:00','delivery':'accepted'}]}
+    from actions_math import compute as compute_actions
+    quote_days=sorted(data['market']);event_day=quote_days[-40];prior=quote_days[quote_days.index(event_day)-1]
+    corporate_event={'day':event_day,'code':'1001','board':'twse','kind':'dividends','pre_close':data['market'][prior][0],'reference':data['market'][prior][0]-3,'cash':3,'shares':1,'unsupported_reason':None,'source':'twse_dividends'}
+    theory=compute_actions(data['market'],[corporate_event],coverage_complete=True,code='1001',board='twse')
+    theory.update(board='twse',source_complete=True,missing_count=0,events=[dict(corporate_event,unsupported=False)])
+    data['names']['1001']='合成權息公司'
+    data['corporateActions']={'schema_version':1,'as_of':last+'T16:00:00+08:00','status':'available','codes':{'1001':theory}}
     return data
 
 

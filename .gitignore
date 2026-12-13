@@ -162,3 +162,13 @@
 !/test_emotion_view.cjs
 !/test_notification_hooks.py
 !/EMOTION_ALERTS.md
+!/actions_math.py
+!/actions_report.py
+!/actions_view.js
+!/corporate_actions.py
+!/CORPORATE_ACTIONS.md
+!/test_actions_math.py
+!/test_actions_report.py
+!/test_actions_view.cjs
+!/test_corporate_actions.py
+!/verify_actions_math.py

@@ -16,6 +16,8 @@ import total_return
 import option_skew
 import health_notifications
 import emotion_alerts
+import actions_report
+import corporate_actions
 import research_family_runner
 import derivatives
 import market_lens
@@ -40,6 +42,13 @@ def total_return_source_failure(data):
     return not isinstance(source,dict) or source.get('status') not in ('ok','partial') or bool(source.get('error'))
 
 
+def refresh_corporate_actions():
+    try:
+        return corporate_actions.refresh(root=ROOT,max_requests=12)
+    except OSError:
+        return {'codes':{},'errors':['cache_unavailable']}
+
+
 def run(name,fn,*args):
     started=perf_counter()
     record={'stage':name,'time':datetime.now(TAIPEI).isoformat(timespec='seconds')}
@@ -47,6 +56,9 @@ def run(name,fn,*args):
     try:
         value=fn(*args)
         record['result']='ok'
+        if name=='corporate_actions' and (not isinstance(value,dict) or value.get('errors')):
+            record['result']='SourceUnavailable'
+            record['sources_failed']=['corporate_actions']
         if name in ('event_sources','sector_trading','total_return','option_skew'):
             failures=(event_source_failures(value) if name=='event_sources' else sector_source_failures(value) if name=='sector_trading' else (['taifex' if name=='option_skew' else 'twse'] if total_return_source_failure(value) else []))
             if failures:
@@ -141,7 +153,7 @@ def validate(data):
 def render_html(data):
     payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
     template=(ROOT/'watch.html').read_text(encoding='utf8')
-    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js','sector_rotation.js','total_return_view.js','skew_view.js','health_view.js','family_view.js','emotion_view.js'))
+    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js','sector_rotation.js','total_return_view.js','skew_view.js','health_view.js','family_view.js','emotion_view.js','actions_view.js'))
     html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
     return html
 
@@ -153,6 +165,7 @@ def publish(review=False):
     data['optionSkew']=option_skew.load()
     data['health']=health_notifications.load()
     data['emotionAlerts']=emotion_alerts.load()
+    data['corporateActions']=actions_report.build()
     data['totalReturn']=total_return.load()
     data['sectorTrading']=sector_watch.load()
     data['issuerMarkets']=load_issuer_markets()
@@ -205,6 +218,8 @@ if __name__=='__main__':
         skew_result=run('option_skew',option_skew.update)
         for code in {'2330',*(p.stem for p in (CACHE/'prices').glob('*.json'))}:
             run('stock_'+code,refresh_stock,code)
+        # Source gaps stay explicit in the action panel; collection continues.
+        run('corporate_actions',refresh_corporate_actions)
     if not args.publish_only:
         from watch_data import build
         run('read_and_score',build)

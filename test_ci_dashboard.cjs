@@ -27,6 +27,7 @@ function checkDom() {
   controls['emotion-export']={onclick:null}
   controls.data.textContent = payload
   controls['sector-market'].value='twse'
+  controls['corporate-period'].value='90'
   controls['total-return-period'].value='90'
   for (const [id, value] of Object.entries({asset: 'TAIEX', signal: 'a', period: '0', scope: 'day'})) {
     controls[id].value = value
@@ -44,6 +45,8 @@ function checkDom() {
   assert.match(controls['health-panel'].innerHTML,/歷史回補 · 最近一輪失敗/)
   assert.match(controls['emotion-native'].innerHTML,/符合情緒觀察門檻/)
   assert.match(controls['emotion-native'].innerHTML,/匯出背景通知設定/)
+  assert.match(controls['corporate-panel'].innerHTML,/理論權息/)
+  assert.match(controls['corporate-panel'].innerHTML,/polyline/)
   assert.ok(controls.headline.textContent.includes(days.at(-1)))
   assert.match(controls.observation.innerHTML, /符合 3 項門檻/)
   assert.match(controls.watchlist.innerHTML, /自選股情緒熱力圖/)
@@ -96,6 +99,12 @@ async function checkBrowser() {
       await page.goto(pathToFileURL(file).href)
       assert.deepEqual(errors, [])
       assert.match(await page.innerText('#stamp'), /synthetic/)
+      assert.match(await page.innerText('#corporate-panel'),/理論權息/)
+      await page.selectOption('#corporate-period','20')
+      assert.equal(await page.locator('#corporate-panel polyline').count(),2)
+      await page.selectOption('#corporate-period','250')
+      assert.match(await page.innerText('#corporate-panel'),/行情不足/)
+      await page.selectOption('#corporate-period','90')
       await page.fill('[data-alert-key="change"]','25')
       await page.dispatchEvent('[data-alert-key="change"]','change')
       const [configDownload]=await Promise.all([page.waitForEvent('download'),page.click('#emotion-export')])
