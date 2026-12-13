@@ -23,6 +23,9 @@ parse_article = _daily["parse_article"]
 BASE = INDEX.removesuffix("index.html")
 SOURCE = "historical_backfill"
 MARGIN = 3600
+RETRY_DELAY_HOURS = (1, 2, 4, 8, 16, 32, 64, 128, 168)
+MAX_RETRY_DELAY = timedelta(hours=RETRY_DELAY_HOURS[-1])
+RETRY_FIELDS = {"attempt_count", "last_attempt_at", "next_retry_at"}
 
 
 class PageLimit(Exception):
@@ -30,6 +33,10 @@ class PageLimit(Exception):
 
 
 class InvalidIndex(Exception):
+    pass
+
+
+class InvalidManifest(ValueError):
     pass
 
 
@@ -175,9 +182,111 @@ def publish(path, rows):
         os.link(temp, path)
 
 
-def run(start, end, *, root=ROOT, limit_days=1, max_pages=50, execute=False, get=None):
+def unique_object(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise InvalidManifest("Duplicate manifest keys.")
+    return fields
+
+
+def invalid_constant(_value):
+    raise InvalidManifest("Manifest numbers must be finite.")
+
+
+def read_history(manifest):
+    try:
+        raw = manifest.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        if os.path.lexists(manifest):
+            raise InvalidManifest("Manifest cannot be opened.") from None
+        return {"days": {}}
+    except UnicodeError:
+        raise InvalidManifest("Manifest is not UTF-8.") from None
+    try:
+        history = json.loads(raw, object_pairs_hook=unique_object, parse_constant=invalid_constant)
+    except (ValueError, RecursionError):
+        raise InvalidManifest("Manifest is not valid JSON.") from None
+    if not isinstance(history, dict) or not isinstance(history.get("days"), dict):
+        raise InvalidManifest("Manifest requires a days object.")
+    return history
+
+
+def retry_timestamp(value):
+    iso = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)"
+    if not isinstance(value, str) or not re.fullmatch(iso, value):
+        raise InvalidManifest("Retry timestamps require canonical ISO format and a valid UTC offset.")
+    try:
+        timestamp = datetime.fromisoformat(value)
+        if timestamp.utcoffset() is not None:
+            return timestamp.astimezone(TAIPEI)
+    except (TypeError, ValueError, OverflowError):
+        pass
+    raise InvalidManifest("Retry timestamps must include a UTC offset.")
+
+
+def retry_schedule(days, current):
+    schedule = {}
+    for day, record in days.items():
+        try:
+            valid_day = date.fromisoformat(day).isoformat() == day
+        except ValueError:
+            valid_day = False
+        if not valid_day or not isinstance(record, dict):
+            raise InvalidManifest("Manifest day records require ISO dates and objects.")
+        status = record.get("status")
+        if status not in ("success", "partial", "failed"):
+            raise InvalidManifest("Unknown manifest day status.")
+
+        present = RETRY_FIELDS.intersection(record)
+        schedule[day] = None
+        if not present:
+            continue
+        count = record.get("attempt_count")
+        if present != RETRY_FIELDS or type(count) is not int or count < 1:
+            raise InvalidManifest("Invalid retry attempt count or incomplete retry fields.")
+        attempted = retry_timestamp(record["last_attempt_at"])
+        if status == "success" and record["next_retry_at"] is None:
+            continue
+        deadline = retry_timestamp(record["next_retry_at"])
+        if (status == "success" or not timedelta(0) < deadline - attempted <= MAX_RETRY_DELAY
+                or deadline - current > MAX_RETRY_DELAY):
+            raise InvalidManifest("Invalid retry deadline.")
+        schedule[day] = deadline
+    return schedule
+
+
+def select_retry_days(missing, schedule, current, limit_days):
+    fresh = [day for day in missing if day not in schedule]
+    due = [day for day in missing if day in schedule and
+           (schedule[day] is None or schedule[day] <= current)]
+    earliest = datetime.min.replace(tzinfo=TAIPEI)
+    due.sort(key=lambda day: schedule[day] or earliest)
+    deferred = len(missing) - len(fresh) - len(due)
+
+    # Share the budget when both groups are ready. With one slot, each new
+    # day moves out of the fresh group on its first attempt, even if killed.
+    fresh_slots = limit_days - int(limit_days > 1 and bool(due))
+    selected = fresh[:fresh_slots]
+    selected.extend(due[:limit_days - len(selected)])
+    return selected, deferred
+
+
+def save_history(manifest, history):
+    atomic_write(manifest, json.dumps(history, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
+
+
+def run(start, end, *, root=ROOT, limit_days=1, max_pages=50, execute=False, get=None,
+        retry_aware=False, as_of=None):
     if start > end or end > report_day() or limit_days < 1 or max_pages < 1:
         raise ValueError("Use completed report days in order and positive limits.")
+    if as_of is not None:
+        if not isinstance(as_of, datetime) or as_of.utcoffset() is None:
+            raise ValueError("as_of must include a UTC offset.")
+        as_of = as_of.astimezone(TAIPEI)
+
+    def clock():
+        return as_of if as_of is not None else datetime.now(TAIPEI)
+
     root = Path(root)
     missing = {}
     for i in range((end - start).days + 1):
@@ -185,34 +294,50 @@ def run(start, end, *, root=ROOT, limit_days=1, max_pages=50, execute=False, get
         path = root / "data" / f"{day:%Y%m%d}.json"
         if not os.path.lexists(path):
             missing[day.isoformat()] = path
-    selected = list(missing)[:limit_days]
-    report = dict(missing=list(missing), selected=selected, results=[])
+    manifest = root / "watch_cache" / "backfill_manifest.json"
+    report = dict(missing=list(missing), selected=list(missing)[:limit_days], results=[])
+    if retry_aware or (execute and missing):
+        current = clock()
+        history = read_history(manifest)
+        days = history["days"]
+        schedule = retry_schedule(days, current)
+        if retry_aware:
+            report["selected"], report["deferred"] = select_retry_days(
+                missing, schedule, current, limit_days)
+    selected = report["selected"]
     if not execute or not selected:
         return report
 
-    manifest = root / "watch_cache" / "backfill_manifest.json"
-    history = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {"days": {}}
-    if not isinstance(history, dict) or not isinstance(history.get("days"), dict):
-        raise ValueError("Invalid manifest")
     with StockSession() as session:
         for key in selected:
             rows = []
             record = dict(day=key, source_type=SOURCE, pages=0, page_min=None, page_max=None,
                           deleted=0, missing_metadata=0, malformed_comments=0, status="failed")
+            previous = days.get(key, {})
+            if retry_aware or "attempt_count" in previous:
+                attempted = clock()
+                count = previous.get("attempt_count", 0) + 1
+                delay = timedelta(hours=RETRY_DELAY_HOURS[min(count, len(RETRY_DELAY_HOURS)) - 1])
+                record.update(attempt_count=count, last_attempt_at=attempted.isoformat(),
+                              next_retry_at=(attempted + delay).isoformat())
+                days[key] = dict(record, fetched_at=attempted.isoformat(), articles=0, error="Interrupted")
+                save_history(manifest, history)
             try:
                 error = collect(date.fromisoformat(key), get or (lambda url: fetch(session, url)),
                                 max_pages, record, rows)
                 if not error:
                     publish(missing[key], rows)
                     record["status"] = "success"
+                    if "next_retry_at" in record:
+                        record["next_retry_at"] = None
             except Exception as exc:
                 error = type(exc).__name__
             if error and record["page_min"] is not None:
                 record["status"] = "partial"
-            record.update(fetched_at=now(), articles=len(rows), error=error)
+            record.update(fetched_at=clock().isoformat(timespec="seconds"), articles=len(rows), error=error)
             report["results"].append(record)
-            history["days"][key] = record
-            atomic_write(manifest, json.dumps(history, ensure_ascii=False, indent=2) + "\n")
+            days[key] = record
+            save_history(manifest, history)
     return report
 
 
@@ -224,6 +349,8 @@ def main(argv=None):
     parser.add_argument("--max-pages", type=int, default=50)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--retry-aware", action="store_true",
+                        help="schedule new days and retries using the manifest")
     args = parser.parse_args(argv)
     try:
         # The daily crawler may print retry notices. Keep standard output JSON.

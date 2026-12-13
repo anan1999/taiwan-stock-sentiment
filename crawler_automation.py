@@ -198,7 +198,7 @@ def run(root=ROOT, now=None, runner=None):
         if start is not None:
             execute(
                 "backfill", "history_backfill.py", "--start", start.isoformat(), "--end",
-                history_end.isoformat(), "--limit-days", "2", "--root", str(root), "--execute",
+                history_end.isoformat(), "--limit-days", "2", "--root", str(root), "--retry-aware", "--execute",
             )
 
         return {**state, "busy": False, "failed_jobs": failed}

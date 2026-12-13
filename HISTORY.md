@@ -7,10 +7,25 @@ python -B -X utf8 history_backfill.py --start 2026-12-01 --end 2026-12-11
 python -B -X utf8 history_backfill.py --start 2026-12-01 --end 2026-12-11 --execute
 ```
 
-- `missing` 列出本次執行前所有缺檔日。`selected` 由早到晚選出本次要處理的日期，預設一天。以 `--limit-days 3` 每次最多處理三天。
+- `missing` 列出本次執行前所有缺檔日。預設由早到晚選出一天，列在 `selected`。以 `--limit-days 3` 每次最多處理三天。
 - `--root` 指定資料目錄，預設為專案資料夾。已有的 `data/YYYYMMDD.json` 一律跳過，包含空檔和壞檔。缺檔與缺文需分開看，可另執行 `python quality_report.py` 檢查。
 - 加上 `--execute` 才會連網並更新 `watch_cache/backfill_manifest.json`。成功的日檔一次建立，若其他程序已建立同名檔，則保留原檔。相同目錄同時只執行一個補抓程序，避免兩個程序寫入同一份清單造成紀錄遺失。
 - 重跑相同指令會跳過已有日檔，從缺日重新嘗試。若第一個日期持續失敗，可指定後面的起日。工具不重算分數或更新報表。
+
+## 安排新缺日與重試日
+
+排程用 `--retry-aware` 根據清單安排重試。手動執行也可加上此參數。先看計畫，再用 `--execute` 啟動補抓。
+
+```powershell
+python -B -X utf8 history_backfill.py --start 2026-12-01 --end 2026-12-11 --limit-days 2 --retry-aware
+python -B -X utf8 history_backfill.py --start 2026-12-01 --end 2026-12-11 --limit-days 2 --retry-aware --execute
+```
+
+- 新缺日依日期由早到晚選取，已到期的重試依等待期限由早到晚選取。沒有重試欄位的舊失敗紀錄可立即重試。當兩組都有可處理日期且 `--limit-days` 至少為 2，各保留至少一個名額。只有一個名額時先處理新缺日。
+- `deferred` 是計畫當下仍在等待期限內的缺日數。`selected` 與 `results` 都可能為空，程序此時回傳 0。可比較 `missing` 與 `deferred` 查看是否仍有缺日等待處理。
+- 已納入重試追蹤的日期會在第一個請求前寫入 `attempt_count`、`last_attempt_at` 與 `next_retry_at`。自開始時間等待 1、2、4、8、16、32、64、128 小時，之後每次等待 7 天。成功時保留次數與開始時間並清除等待期限。手動補抓同一日期會立即嘗試，並更新該日已存在的重試追蹤欄位。
+- 網路請求開始前先保存 `failed` 與 `Interrupted`，完成後更新為本次結果。程序中斷時，後續排程依已保存的等待期限處理。若中斷發生於完整日檔已發布且清單尚未更新之間，日檔會保留，清單可能仍顯示 `Interrupted`。
+- 清單格式錯誤、重試欄位不完整、時間缺少時區或等待期限超出 7 天時，程序以錯誤停止並保留原清單。
 
 ## 日期核對
 
@@ -20,13 +35,13 @@ python -B -X utf8 history_backfill.py --start 2026-12-01 --end 2026-12-11 --exec
 
 ## 判讀執行結果
 
-清單的 `days` 按 ISO 日期保存該日最近一次結果。`start`、`end` 是區間，`fetched_at` 是本次處理結束時間，均含時區。`pages` 包含定位時發出的索引頁請求，`page_min` 到 `page_max` 為連續掃描範圍。`articles` 是已取回且符合時段的篇數。`deleted` 記錄掃描頁面的刪文占位及候選文章的 404、410，無法據此推算當天刪文數。`missing_metadata` 記錄無法核對發文時間的文章。清單不寫入原文、帳號、IP 或錯誤訊息內容。
+清單的 `days` 按 ISO 日期保存該日最近一次結果。`start`、`end` 是區間，`fetched_at` 通常是本次處理結束時間，均含時區。`Interrupted` 紀錄的 `fetched_at` 為開始時間，可能尚無 `start`、`end`。`pages` 包含定位時發出的索引頁請求，`page_min` 到 `page_max` 為連續掃描範圍。`articles` 是已取回且符合時段的篇數。`deleted` 記錄掃描頁面的刪文占位及候選文章的 404、410，無法據此推算當天刪文數。`missing_metadata` 記錄無法核對發文時間的文章。清單不寫入原文、帳號、IP 或錯誤訊息內容。
 
 | 狀態 | 處理方式 |
 | --- | --- |
 | success | 已掃完該時段可取得的文章並寫入日檔。已確認刪除的文章可略過，無法保證曾發表的文章和留言都完整留存。 |
 | partial | 已開始掃描但無法驗證完整區間、缺少文章資訊或寫入失敗。未發布日檔。 |
-| failed | 定位時已失敗。未發布日檔。 |
+| failed | 定位失敗或處理中斷。通常未發布日檔；`Interrupted` 須核對是否已留下完整日檔。 |
 
 `malformed_comments` 記錄符合區間的文章裡，因欄位不全而略過的留言數。這些留言不會阻止文章存檔。舊紀錄若缺少此欄，代表未統計。
 

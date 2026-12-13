@@ -90,6 +90,7 @@ class CrawlerAutomationTests(unittest.TestCase):
         end_index = backfill.index("--end")
         self.assertEqual(backfill[end_index + 1], "2026-12-12")
         self.assertNotEqual(backfill[end_index + 1], "2026-12-13")
+        self.assertIn("--retry-aware", backfill)
 
     def test_job_failure_does_not_stop_later_jobs_and_status_hides_error_text(self):
         calls = []
