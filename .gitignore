@@ -84,3 +84,9 @@
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/ci.yml
+!/otc_watch.py
+!/futures_watch.py
+!/test_otc_watch.py
+!/test_futures_watch.py
+!/OTC.md
+!/FUTURES.md

@@ -12,6 +12,13 @@ from market_watch import CACHE, get
 def refresh_stock(code):
     if not re.fullmatch('[0-9]{4,6}',code):
         raise ValueError(code)
+    source_path=CACHE/'price_sources.json'
+    source=json.loads(source_path.read_bytes()) if source_path.exists() else {}
+    otc_path=CACHE/'lens'/'tpex.json'
+    otc=json.loads(otc_path.read_bytes()) if otc_path.exists() else {}
+    if source.get(code,{}).get('market')=='tpex' or (code not in source and code in otc.get('codes',{})):
+        from otc_watch import refresh_stock as refresh_otc
+        return refresh_otc(code,root=CACHE.parent)
     dest = CACHE/'prices'/f'{code}.json'
     prices = json.loads(dest.read_bytes()) if dest.exists() else {}
     previous = (report_day().replace(day=1)-timedelta(days=1)).strftime('%Y%m')

@@ -7,6 +7,7 @@ from daily_common import ROOT, atomic_write, TAIPEI
 from market_watch import CACHE, refresh
 from stock_watch import refresh_stock
 import flows
+import futures_watch
 import derivatives
 import market_lens
 import math
@@ -48,6 +49,12 @@ def validate(data):
             raise ValueError('Invalid options row')
     if any(len(v)!=3 or min(v)<=0 for v in data['market'].values()):
         raise ValueError('Invalid price or volume')
+    for day,position in data.get('futures',{}).items():
+        if (day not in data['market'] or not isinstance(position,dict)
+            or any(type(position.get(k)) is not int for k in ('long','short','net'))
+            or min(position['long'],position['short'])<0
+            or position['long']-position['short']!=position['net']):
+            raise ValueError('Invalid futures position')
     if any(len(v)!=7 or k not in data['market'] for k,v in data['flows'].items()):
         raise ValueError('Flow date mismatch')
 
@@ -65,6 +72,10 @@ def publish(review=False):
     data=json.loads((CACHE/'summary.json').read_bytes())
     data['stocks']={p.stem:json.loads(p.read_bytes()) for p in (CACHE/'prices').glob('*.json') if p.stem.isdigit()}
     data['flows']=json.loads(flows.PATH.read_bytes()) if flows.PATH.exists() else {}
+    future_path=CACHE/'futures.json'
+    data['futures']=json.loads(future_path.read_bytes()) if future_path.exists() else {}
+    source_path=CACHE/'price_sources.json'
+    data['priceSources']=json.loads(source_path.read_bytes()) if source_path.exists() else {}
     data['options']=json.loads(derivatives.PATH.read_bytes()) if derivatives.PATH.exists() else {}
     arguments={'ids':data['ids'],'rows':[r.copy() for r in data['rows']],'names':data['names']}
     lens=run('market_lens',market_lens.enrich,data)
@@ -98,6 +109,7 @@ if __name__=='__main__':
     if args.refresh:
         run('market',refresh)
         run('options',derivatives.update)
+        run('futures',futures_watch.update)
         run('sector_mapping',market_lens.refresh)
         for code in {'2330',*(p.stem for p in (CACHE/'prices').glob('*.json'))}:
             run('stock_'+code,refresh_stock,code)

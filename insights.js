@@ -31,7 +31,12 @@ function optionPanel(s){
   }
   return [label,value===null?'—':fmt(value)+unit,spark,rank===null?'—':fmt(rank)]
  })
- return '<h2>臺指選擇權　<small>'+(s.closeDay||'無前收')+'</small></h2><div class="scroll">'+table(['指標','前收','近 21 日','百分位'],lines)+'</div><p class="muted">比率為賣權除以買權。VIX 表示預期波動幅度，不判斷漲跌。百分位以之前 20 個完整交易日計算。</p>'
+ const optionsHtml='<h2>臺指選擇權　<small>'+(s.closeDay||'無前收')+'</small></h2><div class="scroll">'+table(['指標','前收','近 21 日','百分位'],lines)+'</div><p class="muted">比率為賣權除以買權。VIX 表示預期波動幅度，不判斷漲跌。百分位以之前 20 個完整交易日計算。</p>'
+ const f=D.futures?.[s.closeDay]
+ const futuresHtml='<hr><h2>外資期貨未平倉　<small>'+(s.closeDay||'—')+'</small></h2>'+
+ (f?'<p>臺股期貨多方 '+fmt(f.long)+' 口，空方 '+fmt(f.short)+' 口，淨額 '+signed(f.net,' 口')+'。</p>':'<p>此交易日尚無已核對的外資期貨資料。</p>')+
+ '<small>依期交所外資及陸資類別的臺股期貨部位，多方減空方。不含小型臺指期貨，未平倉不是當日交易量，可能含避險。</small>'
+ return optionsHtml+futuresHtml
 }
 function insights(){
  const el=$('insights')

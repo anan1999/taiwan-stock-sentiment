@@ -18,7 +18,7 @@
 <small>摘錄自原文，依留言數排序。期限和語氣由文字線索推估。個股分數取自同篇文章，未必來自摘錄句。本機 Qwen 僅抽查近期熱門摘錄的分類，歧異供人工核對。</small><div class="scroll" id="reasonList"></div></section>
 <div class="split" id="marketPlot"><section><div class="flex"><h2>情緒與行情</h2><select id="asset" aria-label="行情與回測標的"><option value="TAIEX">加權指數</option></select></div>
 <div class="legend"><span style="color:#bb5736">● 文章情緒</span><span style="color:#137c74">● 留言情緒</span><span>━ 收盤價（右軸）</span><span>▥ 成交量</span></div>
-<div id="plot"></div><div id="hover"></div><small>移動滑鼠查看每日數據，點選圖表切換觀察日。缺少社群資料的日期留白。</small></section>
+<div id="plot"></div><small id="price-note"></small><div id="hover"></div><small>移動滑鼠查看每日數據，點選圖表切換觀察日。缺少社群資料的日期留白。</small></section>
 <section><h2>當日情緒拆解</h2><div id="moods"></div><hr style="border:0;border-top:1px solid #edf1ef;margin:19px 0"><div id="dif"></div></section></div>
 <div class="split"><section><div class="flex"><h2>熱門討論</h2><select id="scope"><option value="day">觀察日</option><option value="all">所選期間</option></select></div><div class="scroll" id="posts"></div><button id="more">再看 30 篇</button></section>
 <section><h2>個股聲量排行</h2><small>依目前討論範圍統計，點名稱篩選</small><div class="scroll" id="rank"></div></section></div>
@@ -53,6 +53,8 @@ function render(preferredDay,silentAlerts=false){
  rows=D.rows.filter(r=>(!term||r[2].some(k=>k===term||D.names[k]?.includes(term)))&&(!q||r[1].toUpperCase().includes(q))&&(!$('source').value||r[8]===$('source').value)&&Date.parse(r[0])>=start)
  series=new Map([...group(rows,r=>[r[0]])].map(([k,v])=>[k,aggregate(v)]))
  days=[...series.keys()].sort();selected=series.has(preferredDay)?preferredDay:days.at(-1);prices=$('asset').value==='TAIEX'?D.market:D.stocks[$('asset').value]
+ const source=D.priceSources?.[$('asset').value]
+ $('price-note').textContent=source?.market==='tpex'?'櫃買行情由張與仟元換算，成交量與金額僅有千股、千元粒度，股價未還原權息。':'行情為未還原價格。'
  $('coverage').textContent=days.length+' 個觀察日　·　'+fmt(rows.length)+' 篇　·　'+fmt(sum(rows.map(r=>r[5])))+' 則留言'
  $('notice').innerHTML=!selected?'<div class="notice">無符合資料，請調整條件。</div>':(days.at(-1)!==last?'<div class="notice">最近符合條件的日期為 '+days.at(-1)+'。</div>':'')
  $('export').disabled=!selected
@@ -173,7 +175,7 @@ $('rank').onclick=e=>{if(e.target.dataset.code){$('search').value=e.target.datas
 $('more').onclick=()=>{limit+=30;lists()}
 $('reset').onclick=()=>{for(let id of ['source','search','keyword'])$(id).value='';for(let id of ['asset','period','signal','scope','kind'])$(id).selectedIndex=0;render()}
 $('export').onclick=()=>{
- let csv=['日期,篇數,留言數,推,噓,文章情緒,留言情緒,標題語氣,多空,分歧度,恐貪,五日報酬%,背離,偏多則數,偏空則數,疑似戲謔,前收日期,外資及陸資淨額元,投信淨額元,自營商淨額元,融資餘額元,融資變動元,融券餘額,融券變動,臺灣VIX,成交量PC%,未平倉PC%,VIX百分位,成交量PC百分位,未平倉PC百分位,個股語氣,可歸屬篇數,論點篇數,行情代號,收盤,股數,成交金額',...days.map(d=>{let s=series.get(d);return [d,s.articles,s.n,s.p,s.b,s.a,s.c,s.ai,s.stance,s.split,s.fg,s.momentum,s.div,s.v[0],s.v[1],s.v[3],s.closeDay,...(D.flows[s.closeDay]||Array(7).fill(null)),s.chain.vix.value,s.chain.pc.value,s.chain.oi.value,s.chain.vix.rank,s.chain.pc.rank,s.chain.oi.rank,s.aspect,s.aspectN,s.args,$('asset').value,...(prices[d]||[null,null,null])].join(',')})].join('\r\n')
+ let csv=['日期,篇數,留言數,推,噓,文章情緒,留言情緒,標題語氣,多空,分歧度,恐貪,五日報酬%,背離,偏多則數,偏空則數,疑似戲謔,前收日期,外資及陸資淨額元,投信淨額元,自營商淨額元,融資餘額元,融資變動元,融券餘額,融券變動,臺灣VIX,成交量PC%,未平倉PC%,VIX百分位,成交量PC百分位,未平倉PC百分位,個股語氣,可歸屬篇數,論點篇數,前收臺股期貨外資多方口數,前收臺股期貨外資空方口數,前收臺股期貨外資淨口數,行情代號,當日盤後收盤,當日盤後股數,當日盤後成交金額',...days.map(d=>{let s=series.get(d);return [d,s.articles,s.n,s.p,s.b,s.a,s.c,s.ai,s.stance,s.split,s.fg,s.momentum,s.div,s.v[0],s.v[1],s.v[3],s.closeDay,...(D.flows[s.closeDay]||Array(7).fill(null)),s.chain.vix.value,s.chain.pc.value,s.chain.oi.value,s.chain.vix.rank,s.chain.pc.rank,s.chain.oi.rank,s.aspect,s.aspectN,s.args,D.futures?.[s.closeDay]?.long??null,D.futures?.[s.closeDay]?.short??null,D.futures?.[s.closeDay]?.net??null,$('asset').value,...(prices[d]||[null,null,null])].join(',')})].join('\r\n')
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='sentiment_'+last+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 render()
