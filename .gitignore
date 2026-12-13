@@ -90,3 +90,8 @@
 !/test_futures_watch.py
 !/OTC.md
 !/FUTURES.md
+!/research_risk.py
+!/test_research_risk.py
+!/RISK.md
+!/test_research_report.py
+!/research_plot.py
