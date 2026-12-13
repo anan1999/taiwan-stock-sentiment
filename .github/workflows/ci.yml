@@ -41,3 +41,5 @@ jobs:
         run: npx playwright install chromium
       - name: Check synthetic dashboard in desktop and mobile Chromium
         run: node test_ci_dashboard.cjs --browser
+      - name: Check synthetic blind annotation in desktop and mobile Chromium
+        run: node test_annotation_ui.cjs

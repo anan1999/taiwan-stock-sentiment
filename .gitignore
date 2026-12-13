@@ -101,3 +101,10 @@
 !/test_events.cjs
 !/EVENTS.md
 !/test_event_pipeline.py
+
+!/annotation_workbench.py
+!/annotation_eval.py
+!/test_annotation_workbench.py
+!/test_annotation_eval.py
+!/test_annotation_ui.cjs
+!/ANNOTATION.md
