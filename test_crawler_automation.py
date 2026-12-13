@@ -112,6 +112,23 @@ class CrawlerAutomationTests(unittest.TestCase):
         self.assertIsNone(visible["snapshot"]["error"])
         self.assertNotIn("secret-token", json.dumps(visible))
 
+    def test_running_phase_is_saved_before_child_and_notification_failure_is_isolated(self):
+        phases=[]
+        def runner(command,**kwargs):
+            job={'snapshot_capture.py':'snapshot','daily_pipeline.py':'daily','history_backfill.py':'backfill'}[Path(command[1]).name]
+            state=json.loads((self.root/'watch_cache/automation/state.json').read_text(encoding='utf-8'))
+            phases.append(state[job]['phase'])
+            self.assertIsNone(state[job]['exit_code'])
+            return Mock(returncode=0)
+        def broken_notifier(**kwargs):
+            raise RuntimeError('synthetic-private-error')
+        result=automation.run(self.root,NOW,runner,notifier=broken_notifier)
+        self.assertEqual(phases,['running','running','running'])
+        self.assertTrue(all(result[job]['phase']=='finished' for job in ('snapshot','daily','backfill')))
+        self.assertFalse(result['failed_jobs'])
+        self.assertEqual(result['notification_status'],'monitor_error')
+        self.assertNotIn('synthetic-private-error',json.dumps(result))
+
     def test_os_lock_reports_busy_while_another_run_is_active(self):
         entered = threading.Event()
         release = threading.Event()

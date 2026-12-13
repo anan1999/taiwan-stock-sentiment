@@ -138,3 +138,11 @@
 !/test_skew_pipeline.py
 !/test_skew_view.cjs
 !/test_skew_boundaries.py
+!/health_notifications.py
+!/send_health_toast.ps1
+!/install_health_watchdog.ps1
+!/NOTIFICATIONS.md
+!/health_view.js
+!/test_health_view.cjs
+!/test_health_notifications.py
+!/test_health_transport.py

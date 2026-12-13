@@ -28,3 +28,7 @@ schtasks /Change /TN TaiwanStockSentimentCrawler /Disable
 ```powershell
 schtasks /Change /TN TaiwanStockSentimentCrawler /Enable
 ```
+
+## 更新監看
+
+子程序啟動前先保存 `phase: running`，結束後保存 `phase: finished`，最後獨立執行健康檢查。監看失敗不影響爬取；另以本機工作每 30 分鐘檢查，即使爬蟲未啟動也可發現延遲。規則、回執限制與設定見 [NOTIFICATIONS.md](NOTIFICATIONS.md)。

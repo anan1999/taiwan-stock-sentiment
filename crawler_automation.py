@@ -63,6 +63,9 @@ def status(root=ROOT):
             "exit_code": code if type(code) is int else None,
             "error": error if isinstance(error, str) and error.isidentifier() else None,
         }
+        phase=entry.get("phase")
+        if phase in ("running","finished"):
+            result["phase"]=phase
         if job == "daily":
             success = _date(entry.get("last_success_day"))
             if success is not None:
@@ -144,7 +147,7 @@ def _run_subprocess(command, *, cwd, timeout, stdout, stderr, check):
     return subprocess.CompletedProcess(command, code)
 
 
-def run(root=ROOT, now=None, runner=None):
+def run(root=ROOT, now=None, runner=None, notifier=None):
     """Run jobs that are due, using an injectable clock and subprocess runner."""
     root = Path(root).resolve()
     cache = _cache(root)
@@ -161,7 +164,11 @@ def run(root=ROOT, now=None, runner=None):
 
         def execute(job, script, *args):
             attempted_at = datetime.now(TAIPEI) if now is None else current
-            result = dict(attempted_at=attempted_at.isoformat(timespec="seconds"), exit_code=None, error=None)
+            result = dict(attempted_at=attempted_at.isoformat(timespec="seconds"), exit_code=None, error=None,phase="running")
+            if job=="daily" and state.get(job,{}).get("last_success_day"):
+                result["last_success_day"]=state[job]["last_success_day"]
+            state[job]=result
+            atomic_write(cache/"state.json",json.dumps(state,indent=2)+"\n")
             try:
                 with (cache / f"{job}.log").open("wb") as log:
                     completed = runner(
@@ -172,6 +179,7 @@ def run(root=ROOT, now=None, runner=None):
             except Exception as exc:
                 result["error"] = type(exc).__name__
 
+            result["phase"]="finished"
             if result["exit_code"] != 0 or result["error"]:
                 failed.append(job)
             if job == "daily":
@@ -201,7 +209,14 @@ def run(root=ROOT, now=None, runner=None):
                 history_end.isoformat(), "--limit-days", "2", "--root", str(root), "--retry-aware", "--execute",
             )
 
-        return {**state, "busy": False, "failed_jobs": failed}
+        try:
+            if notifier is None:
+                from health_notifications import run as notifier
+            notification=notifier(root=root,now=current if now is not None else None)
+            notification_status=notification.get('status','monitor_error') if isinstance(notification,dict) else 'monitor_error'
+        except Exception:
+            notification_status='monitor_error'
+        return {**state, "busy": False, "failed_jobs": failed,"notification_status":notification_status}
 
 
 def main(argv=None):

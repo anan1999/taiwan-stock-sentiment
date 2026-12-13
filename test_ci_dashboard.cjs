@@ -31,6 +31,8 @@ function checkDom() {
   const script = html.split('<script>')[1].split('</script>')[0]
   vm.runInNewContext(script, {URL,document: {getElementById: id => controls[id]}, Option: function() {}},
     {filename: 'synthetic-dashboard.js', timeout: 10000})
+  assert.match(controls['health-panel'].innerHTML,/Windows已接受通知要求/)
+  assert.match(controls['health-panel'].innerHTML,/歷史回補 · 最近一輪失敗/)
   assert.ok(controls.headline.textContent.includes(days.at(-1)))
   assert.match(controls.observation.innerHTML, /符合 3 項門檻/)
   assert.match(controls.watchlist.innerHTML, /自選股情緒熱力圖/)
@@ -83,6 +85,8 @@ async function checkBrowser() {
       await page.goto(pathToFileURL(file).href)
       assert.deepEqual(errors, [])
       assert.match(await page.innerText('#stamp'), /synthetic/)
+      assert.match(await page.innerText('#health-panel'),/Windows已接受通知要求/)
+      assert.match(await page.innerText('#health-panel'),/不代表你已在螢幕看到/)
       assert.match(await page.innerText('#observation'), /符合 3 項門檻/)
       await page.selectOption('#event-mode','saved')
       assert.match(await page.innerText('#event-list'),/合成事件/)
