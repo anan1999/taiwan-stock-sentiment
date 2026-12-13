@@ -24,6 +24,7 @@ function checkDom() {
   }
   for(const key of ['signal','mode','basis','horizon','rule'])controls['family-'+key]={value:''}
   controls['family-count']={textContent:''};controls['family-results']={innerHTML:''}
+  controls['emotion-export']={onclick:null}
   controls.data.textContent = payload
   controls['sector-market'].value='twse'
   controls['total-return-period'].value='90'
@@ -41,6 +42,8 @@ function checkDom() {
   controls['family-mode'].value='';controls['family-mode'].onchange()
   assert.match(controls['health-panel'].innerHTML,/Windows已接受通知要求/)
   assert.match(controls['health-panel'].innerHTML,/歷史回補 · 最近一輪失敗/)
+  assert.match(controls['emotion-native'].innerHTML,/符合情緒觀察門檻/)
+  assert.match(controls['emotion-native'].innerHTML,/匯出背景通知設定/)
   assert.ok(controls.headline.textContent.includes(days.at(-1)))
   assert.match(controls.observation.innerHTML, /符合 3 項門檻/)
   assert.match(controls.watchlist.innerHTML, /自選股情緒熱力圖/)
@@ -93,6 +96,17 @@ async function checkBrowser() {
       await page.goto(pathToFileURL(file).href)
       assert.deepEqual(errors, [])
       assert.match(await page.innerText('#stamp'), /synthetic/)
+      await page.fill('[data-alert-key="change"]','25')
+      await page.dispatchEvent('[data-alert-key="change"]','change')
+      const [configDownload]=await Promise.all([page.waitForEvent('download'),page.click('#emotion-export')])
+      const exported=JSON.parse(fs.readFileSync(await configDownload.path(),'utf8'))
+      assert.equal(exported.schema_version,1)
+      assert.equal(exported.native_enabled,true)
+      assert.deepEqual(exported.scopes,['market'])
+      assert.equal(exported.thresholds.change,25)
+      assert.doesNotMatch(JSON.stringify(exported),/synthetic|合成|SECRET/)
+      await page.fill('[data-alert-key="change"]','15')
+      await page.dispatchEvent('[data-alert-key="change"]','change')
       assert.match(await page.innerText('#family-panel'),/固定清單 432 項/)
       await page.selectOption('#family-mode','point_in_time')
       assert.match(await page.innerText('#family-count'),/216 \/ 432/)

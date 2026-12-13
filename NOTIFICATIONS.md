@@ -45,3 +45,5 @@ Disable-ScheduledTask -TaskName TaiwanStockSentimentHealth
 ```
 
 電腦關機或未登入時無法即時通知。啟動後的錯過檢查可由 Windows 補跑，無法補出當時螢幕提示。這是同機監看，無法偵測本機整體停機或替代遠端監控。
+
+健康工作現在會獨立巡檢情緒通知；一邊失敗不會跳過另一邊。`--status` 與 `--native-demo` 維持只讀健康紀錄或測試健康傳輸，不會順便送情緒通知。情緒門檻與紀錄使用另一份本機設定，詳見 [EMOTION_ALERTS.md](EMOTION_ALERTS.md)。

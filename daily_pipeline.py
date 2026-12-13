@@ -7,7 +7,7 @@ from datetime import datetime
 from daily_common import ROOT,TAIPEI,atomic_write
 from quality_report import build_report,markdown
 
-def execute(root=ROOT,no_local_review=False):
+def execute(root=ROOT,no_local_review=False,alert_runner=None):
     steps=[]
     try:
         for name,args in [
@@ -37,6 +37,14 @@ def execute(root=ROOT,no_local_review=False):
         finally:
             atomic_write(root/"watch_cache"/"daily_status.json",
                          json.dumps(status,ensure_ascii=False,indent=2))
+    if status['ok']:
+        try:
+            if alert_runner is None:
+                from emotion_alerts import run as alert_runner
+            alert_runner(root=root)
+        except Exception:
+            # Alert delivery has its own receipts and cannot fail collection.
+            pass
     return 0 if status["ok"] else 1
 
 if __name__=="__main__":

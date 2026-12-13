@@ -86,11 +86,28 @@ def synthetic_data():
     members=[dict(spec,status='untestable',reason='no_eligible_data',trades=0,net=None,benchmark=None,mean_excess=None,raw_p=None,holm_p=None,by_q=None) for spec in default_plan()['members']]
     members[0].update(status='tested',reason=None,trades=12,net=.2,benchmark=.1,mean_excess=.001,raw_p=1/65536,holm_p=432/65536,by_q=.043814343695950116)
     data['researchFamily']={'schema_version':1,'status':'available','as_of':last+'T16:00:00+08:00','risk_window_start':min(data['market']),'risk_window_end':last,'summary':{'planned':432,'tested':1,'untestable':431,'holm_rejections':1,'by_rejections':1},'members':members}
+    data['emotionAlerts']={'schema_version':1,'status':'attention','report_day':last,'last_check':last+'T16:00:00+08:00','native_enabled':True,'native':{'status':'accepted','history_match':True,'display':'unverified'},'events':[{'scope':'market','id':'change','day':last,'at':last+'T16:00:00+08:00','delivery':'accepted'}]}
     return data
 
 
 if __name__ == "__main__":
     fixture = synthetic_data()
+    # Exercise the real alert DTO with invented data and a transport stub only.
+    import json
+    from datetime import datetime
+    from tempfile import TemporaryDirectory
+    from emotion_alerts import DEFAULTS, run as check_emotions
+    with TemporaryDirectory() as temporary:
+        from pathlib import Path
+        root=Path(temporary)
+        stamp=fixture['rows'][-1][0]+'T16:00:00+08:00'
+        atomic_write(root/'dashboard.html','<script id="data" type="application/json">'+json.dumps(fixture).replace('<',r'\u003c')+'</script>')
+        atomic_write(root/'watch_cache/daily_status.json',json.dumps({'ok':True,'time':stamp,'steps':[{'stage':'crawl','exit_code':0},{'stage':'dashboard','exit_code':0}]}))
+        atomic_write(root/'watch_cache/automation/emotion_config.json',json.dumps({**DEFAULTS,'native_enabled':True}))
+        fixture['emotionAlerts']=check_emotions(root=root,now=datetime.fromisoformat(stamp),sender=lambda payload:{'status':'accepted','history_match':True})
+        assert fixture['emotionAlerts']['status']=='attention'
+        assert fixture['emotionAlerts']['native']['status']=='accepted'
+        assert len(fixture['emotionAlerts']['events'])==3
     validate(fixture)
     atomic_write(OUTPUT, render_html(fixture))
     print(f"Synthetic dashboard: {OUTPUT.relative_to(ROOT)}, {DAYS} days, {len(fixture['rows'])} rows")

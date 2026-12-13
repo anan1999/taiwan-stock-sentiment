@@ -792,12 +792,22 @@ def main(argv=None):
     if args.native_demo:
         result = demo(args.root)
     elif args.check:
-        result = run(args.root)
+        try:
+            result = run(args.root)
+        except Exception:
+            result = _error_view()
+        try:
+            from emotion_alerts import run as check_emotions
+            emotional = check_emotions(root=args.root)
+            result['emotion_alerts_status'] = emotional['status']
+        except Exception:
+            result['emotion_alerts_status'] = 'monitor_error'
     else:
         result = load(args.root)
     if sys.stdout is not None:
         print(json.dumps(result, ensure_ascii=True))
-    return int(result["status"] in {"monitor_error", "failed", "uncertain", "unavailable"})
+    return int(result["status"] in {"monitor_error", "failed", "uncertain", "unavailable"}
+               or result.get('emotion_alerts_status') == 'monitor_error')
 
 
 if __name__ == "__main__":

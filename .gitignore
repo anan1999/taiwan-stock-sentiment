@@ -156,3 +156,9 @@
 !/RESEARCH_FAMILY.md
 !/family_view.js
 !/test_family_view.cjs
+!/emotion_alerts.py
+!/test_emotion_alerts.py
+!/emotion_view.js
+!/test_emotion_view.cjs
+!/test_notification_hooks.py
+!/EMOTION_ALERTS.md

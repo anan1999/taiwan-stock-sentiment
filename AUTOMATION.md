@@ -32,3 +32,7 @@ schtasks /Change /TN TaiwanStockSentimentCrawler /Enable
 ## 更新監看
 
 子程序啟動前先保存 `phase: running`，結束後保存 `phase: finished`，最後獨立執行健康檢查。監看失敗不影響爬取；另以本機工作每 30 分鐘檢查，即使爬蟲未啟動也可發現延遲。規則、回執限制與設定見 [NOTIFICATIONS.md](NOTIFICATIONS.md)。
+
+## 情緒門檻通知
+
+每日成功更新並保存 `daily_status.json` 後，獨立檢查情緒通知；交付失敗不影響爬蟲完成結果。既有 `TaiwanStockSentimentHealth` 工作的 `health_notifications.py --check` 也會巡檢情緒門檻，不新增模型排程。使用當期成功日報與本機設定；公開程式預設不啟用。設定、去重及資料不足處理見 [EMOTION_ALERTS.md](EMOTION_ALERTS.md)。

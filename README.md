@@ -85,3 +85,7 @@ python -m venv .venv
 ## 固定清單研究
 
 執行 `python -B -X utf8 research_family_runner.py --plan` 查看432項固定回顧比較，再用 `--run` 離線計算。看板顯示完整分母、缺資料原因及Holm／BY調整，不依互動篩選挑出有利結果。這不是歷史資料揭露前的事前註冊，也不涵蓋未登記的過往實驗。結果不加入即時情緒或警示。操作與統計限制見 [RESEARCH_FAMILY.md](RESEARCH_FAMILY.md)。
+
+## 背景情緒通知
+
+本機每日更新成功後可自動檢查全市場與指定股票的留言變化、文章聲量及文章／留言分歧，另由原健康工作每30分鐘巡檢。門檻、同日去重、冷卻及重試都由腳本執行，不呼叫模型。公開設定預設關閉；可從看板匯出門檻與自選股，再用 `emotion_alerts.py --configure` 套用。瀏覽器門檻與背景設定分開，Windows受理不等於螢幕已顯示。操作與限制見 [EMOTION_ALERTS.md](EMOTION_ALERTS.md)。

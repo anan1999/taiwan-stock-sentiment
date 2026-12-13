@@ -71,11 +71,13 @@ function observationPanel(){
  const title=$('search').value||'全市場'
  const source=$('source').value||'所有已接來源'
  const daily='<h2>數據日報 · '+esc(title)+'</h2><p>'+esc(selected)+' 觀察日，'+esc(source)+'，共 '+fmt(s.articles)+' 篇、'+fmt(s.n)+' 則截止前留言。</p><p>文章情緒 '+signed(s.a)+'，留言情緒 '+signed(s.c)+'，FinBERT 標題語氣 '+signed(s.ai)+'。</p><p>實驗恐貪 '+fmt(s.fg)+'，可判讀多空 '+fmt(s.v[0]+s.v[1])+' 則。'+(s.closeDay?'所選行情最近前收為 '+esc(s.closeDay)+'。':'尚無所選行情的前收資料。')+'</p><small>每項數字來自目前篩選後的快照統計，可在下方文章與回測核對。這段日報由規則組句，語氣欄位使用本機模型；不解釋未提供的事件因果。</small>'
- el.innerHTML='<div class="split"><section>'+daily+'</section><section><h2>本機異常提示</h2><div class="tools">'+field('change','留言變化（分）')+field('buzz','聲量（倍）')+field('gap','分歧（分）')+field('minArticles','最低篇數')+field('cooldownHours','冷卻（時）')+'</div><p>'+flag+'</p>'+alerts.map(a=>'<p><b>'+a.label+'</b> '+signed(a.value,a.unit)+'</p>').join('')+'<small>前20個有資料觀察日中至少5日可用才判斷。同一篩選、日期、種類不重複登記，冷卻期 '+config.cooldownHours+' 小時。本次新增 '+newCount+' 筆。僅在開啟報表時判斷，尚未發送外部通知。</small></section></div>'
+ el.innerHTML='<div class="split"><section>'+daily+'</section><section><h2>本機異常提示</h2><div class="tools">'+field('change','留言變化（分）')+field('buzz','聲量（倍）')+field('gap','分歧（分）')+field('minArticles','最低篇數')+field('cooldownHours','冷卻（時）')+'</div><p>'+flag+'</p>'+alerts.map(a=>'<p><b>'+a.label+'</b> '+signed(a.value,a.unit)+'</p>').join('')+'<small>前20個有資料觀察日中至少5日可用才判斷。同一篩選、日期、種類不重複登記，冷卻期 '+config.cooldownHours+' 小時。本次新增 '+newCount+' 筆。此處僅在開啟報表時判斷；背景通知另依本機設定與當期成功日報檢查。</small></section></div>'
  el.onchange=e=>{
   const name=e.target.dataset.alertKey
   if(!Object.hasOwn(config,name))return
   const next=alertSettings(JSON.stringify({...config,[name]:Number(e.target.value)}))
+  if(next[name]===config[name])return
+  Object.assign(config,next)
   saveNotice(key,next);observationPanel()
  }
 }

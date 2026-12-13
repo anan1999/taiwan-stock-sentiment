@@ -15,6 +15,7 @@ import sector_watch
 import total_return
 import option_skew
 import health_notifications
+import emotion_alerts
 import research_family_runner
 import derivatives
 import market_lens
@@ -140,7 +141,7 @@ def validate(data):
 def render_html(data):
     payload=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<',r'\u003c')
     template=(ROOT/'watch.html').read_text(encoding='utf8')
-    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js','sector_rotation.js','total_return_view.js','skew_view.js','health_view.js','family_view.js'))
+    script='\n'.join((ROOT/name).read_text(encoding='utf8') for name in ('signals.js','regimes.js','watchlist.js','observation.js','events.js','patterns.js','sector_rotation.js','total_return_view.js','skew_view.js','health_view.js','family_view.js','emotion_view.js'))
     html=template.replace('/*SIGNALS*/',script+'\n'+(ROOT/'insights.js').read_text(encoding='utf8')).replace('__DATA__',payload)
     return html
 
@@ -151,6 +152,7 @@ def publish(review=False):
     run('content_patterns',pattern_watch.enrich,data)
     data['optionSkew']=option_skew.load()
     data['health']=health_notifications.load()
+    data['emotionAlerts']=emotion_alerts.load()
     data['totalReturn']=total_return.load()
     data['sectorTrading']=sector_watch.load()
     data['issuerMarkets']=load_issuer_markets()
