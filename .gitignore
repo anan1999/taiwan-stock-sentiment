@@ -129,3 +129,12 @@
 !/test_total_return_research.py
 !/test_total_return_view.cjs
 !/test_total_return_pipeline.py
+!/skew_math.py
+!/option_skew.py
+!/SKEW.md
+!/skew_view.js
+!/test_skew_math.py
+!/test_option_skew.py
+!/test_skew_pipeline.py
+!/test_skew_view.cjs
+!/test_skew_boundaries.py

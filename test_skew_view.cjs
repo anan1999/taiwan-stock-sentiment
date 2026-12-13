@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm')
+const c=vm.createContext({esc:s=>String(s).replaceAll('<','&lt;')});vm.runInContext(fs.readFileSync('skew_view.js','utf8'),c)
+const calendar=['2026-01-01','2026-01-02','2026-01-05','2026-01-06']
+const data={schema_version:1,days:{'2026-01-01':{status:'ok',skew_pp:3,contract:'202601'},'2026-01-02':{status:'insufficient',skew_pp:null,contract:'202601'},'2026-01-05':{status:'ok',skew_pp:4,contract:'202602'}}}
+let p=c.selectSkew(data,calendar,'2026-01-06');assert.equal(p.day,'2026-01-05');assert.equal(p.record.skew_pp,4)
+p=c.selectSkew(data,calendar,'2026-01-05');assert.equal(p.day,'2026-01-02');assert.equal(p.record.status,'insufficient')
+p=c.selectSkew(data,calendar,'2026-01-07');assert.equal(p.day,'2026-01-06');assert.equal(p.record,undefined)
+assert.equal(c.skewHistory({...data,schema_version:2},calendar,'2026-01-06').length,0)
+assert.match(c.skewCaptureNote({fetched_at:'2026-01-06T08:59:59+08:00'},'2026-01-06'),/截止前/)
+assert.match(c.skewCaptureNote({fetched_at:'2026-01-06T09:00:00+08:00'},'2026-01-06'),/截止後/)
+assert.match(c.skewCaptureNote({},'2026-01-06'),/無紀錄/)
+const h=c.skewHistory(data,calendar,'2026-01-06');assert.equal(h.length,3);assert.equal(h[1].value,null)
+let svg=c.skewHistoryChart(h);assert.equal((svg.match(/M[0-9]/g)||[]).length,2);assert.ok(!svg.includes('NaN'))
+svg=c.skewHistoryChart([{day:'a',value:2,contract:'A'},{day:'b',value:3,contract:'B'}]);assert.equal((svg.match(/M[0-9]/g)||[]).length,2)
+assert.match(c.skewHistoryChart([{day:'x',value:null}]),/尚無/)
+console.log('Passed skew observation cutoff and gap/roll chart checks')

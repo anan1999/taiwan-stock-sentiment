@@ -73,6 +73,14 @@ def synthetic_data():
         for i,(day,values) in enumerate(sorted(data['market'].items()))},
         'source':{'status':'ok','updated_at':last+'T16:00:00+08:00','error':None},
         'coverage':{'market_days':len(data['market']),'matched_days':len(data['market'])}}
+    from skew_math import DEFAULTS
+    data['optionSkew']={'schema_version':1,'days':{},'source':{'status':'ok','updated_at':last+'T16:00:00+08:00','error':None},'coverage':{}}
+    for i,day in enumerate(sorted(data['market'])):
+        node={'kind':'P','strike':100,'bid':3,'ask':3.1,'volume':100,'open_interest':200,'iv':.3,'delta':-.25}
+        data['optionSkew']['days'][day]={'status':'ok','day':day,'contract':'202406','expiry':'2024-06-19',
+            'days_to_expiry':10,'forward':105,'forward_bid':104.9,'forward_ask':105.1,'rate':0,
+            'call_iv25':.2,'put_iv25':.3+(i%5)/100,'skew_pp':100*((.3+(i%5)/100)-.2),'call_nodes':[dict(node,kind='C',strike=110,iv=.2,delta=.25)],
+            'put_nodes':[dict(node,iv=.3+(i%5)/100)],'smile':[],'counts':{'valid_quotes':30,'selected_quotes':40},'settings':dict(DEFAULTS),'reason':None}
     return data
 
 
