@@ -1,5 +1,7 @@
 # 股感觀測站
 
+股感觀測站 is a local research tool for Taiwan stock market sentiment. It combines PTT Stock discussions, public market and issuer data, and local Chinese FinBERT to study stock-level sentiment, investment arguments, and sector discussion trends. The public release includes synthetic tests and small sample lexicons. Classification accuracy on human-labeled Taiwan stock data remains unverified.
+
 本機執行的台股社群研究工具。整合 PTT Stock、上市櫃發行人資料、證交所交易數據、期交所選擇權與本機中文 FinBERT。報表包含個股語氣、投資論點、產業聲量、情緒轉折與後續報酬分布。
 
 ## 公開版資料範圍
@@ -103,3 +105,4 @@ python -m venv .venv
 ## 社群來源擴充
 
 新增Bluesky指定公開帳號的關鍵字樣本及第一層回覆收集；YouTube以近期台股關鍵字探索高觀看數影片及公開留言，需本機API金鑰並明確選取。兩者資料分開保存、保留首次觀察時間，不併入情緒指數；覆蓋缺漏不報成功。Mobile01本機HTTP403，仍未接通。做法參考4CAT等研究工具，詳見 [SOCIAL_COLLECTION.md](SOCIAL_COLLECTION.md)。
+
